@@ -54,7 +54,8 @@ class LM_Redirects {
 			$found = get_posts( [ 'post_type' => LM_Model::PT, 'post_status' => 'any', 'meta_key' => '_wp_old_slug', 'meta_value' => $slug,
 				'posts_per_page' => 1, 'fields' => 'ids', 'no_found_rows' => true ] );
 		}
-		self::go( $found ? self::target( (int) $found[0] ) : get_post_type_archive_link( LM_Model::PT ) );
+		// A URL that never was a listing keeps its 404 (redirecting it would be a soft 404).
+		if ( $found ) self::go( self::target( (int) $found[0] ) );
 	}
 
 	/** Make x category page if indexable, else the deepest category with listings, else the equipment archive. */
