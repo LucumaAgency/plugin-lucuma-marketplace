@@ -55,7 +55,11 @@ class LM_Redirects {
 				'posts_per_page' => 1, 'fields' => 'ids', 'no_found_rows' => true ] );
 		}
 		// A URL that never was a listing keeps its 404 (redirecting it would be a soft 404).
-		if ( $found ) self::go( self::target( (int) $found[0] ) );
+		if ( ! $found ) return;
+		$id = (int) $found[0];
+		// Old slug of a listing that is live again (or still live): go to the listing itself, not to its category.
+		if ( get_post_status( $id ) === 'publish' ) self::go( (string) get_permalink( $id ) );
+		self::go( self::target( $id ) );
 	}
 
 	/** Make x category page if indexable, else the deepest category with listings, else the equipment archive. */
