@@ -222,4 +222,6 @@ Guía del calendario (0.32.0, 20-nov-2026): `[lm_auctions_guide]` agrega texto, 
 
 Redirecciones de fichas (0.33.0, 24-nov-2026, `class-lm-redirects.php`): una ficha que deja de estar publicada (borrador, pendiente, privada o papelera; borrar en Yard la deja en borrador) responde 301 en vez de 404: a la página marca × categoría si es indexable, si no a la categoría más profunda con avisos, si no a /equipment/. Las fichas `sold` siguen vivas con la etiqueta "Sold" durante 60 días (`LM_Redirects::SOLD_DAYS`, cuenta desde la meta `lm_sold_at`, que se pone sola al pasar a sold; sin ella usa la fecha de modificación) y después redirigen igual. Origen: el 23-nov se borraron en Yard las 91 fichas viejas de Kurtz y quedaron en 404.
 0.33.1: una URL /equipment/<slug>/ que nunca fue ficha sigue dando 404 (antes iba a /equipment/: soft 404).
+0.34.0: remate terminado muestra el próximo remate del mismo rematador (enlace con select_auction, placement ended_next) y el enlace a su perfil; si no hay próximo, enlace al perfil. Ese remate no se repite en "More upcoming auctions".
+
 0.33.2: un slug viejo (_wp_old_slug, p. ej. las URLs anteriores a la migración del 8-nov) de una ficha publicada va a la ficha, no a su categoría (antes la redirección de 0.33.0 se adelantaba a la de WordPress).

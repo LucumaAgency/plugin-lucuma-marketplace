@@ -408,9 +408,29 @@ class LM_Auctions {
 			$out .= '<div><dt>' . esc_html( $k ) . '</dt><dd>' . $dd . '</dd></div>';
 		}
 		$live = (string) self::m( $id, 'lm_live' );
-		return ( self::ended( $id ) && ! $live ? '<p class="lmf-ended">This auction has ended. <a href="' . esc_url( get_post_type_archive_link( self::PT ) ) . '">See upcoming auctions</a></p>' : '' ) .
+		return ( self::ended( $id ) && ! $live ? self::ended_note( $id ) : '' ) .
 			'<dl class="lmf-facts">' . $out . '</dl>' .
 			( $live ? LM_Live::shortcode() : self::main_button( $id, 'auction_page' ) );
+	}
+
+	/**
+	 * Ended auction: people still land here searching the sale's or the auctioneer's name.
+	 * Point them to the same auctioneer's next sale and profile before the generic calendar.
+	 */
+	private static function ended_note( int $id ): string {
+		$all = '<a href="' . esc_url( get_post_type_archive_link( self::PT ) ) . '">See upcoming auctions</a>';
+		$terms = get_the_terms( $id, LM_Auctioneers::TAX );
+		if ( ! $terms || is_wp_error( $terms ) ) return '<p class="lmf-ended">This auction has ended. ' . $all . '</p>';
+		$t = $terms[0];
+		$org = esc_html( $t->name );
+		$profile = '<a href="' . esc_url( LM_Auctioneers::url( $t ) ) . '">' . $org . ' auction schedule</a>';
+		$next = self::upcoming( [ 'posts_per_page' => 1, 'tax_query' => [ [ 'taxonomy' => LM_Auctioneers::TAX, 'field' => 'term_id', 'terms' => $t->term_id ] ] ] );
+		$next = array_values( array_diff( $next, [ $id ] ) );
+		if ( ! $next ) return '<p class="lmf-ended">This auction has ended. See the ' . $profile . ' for its next sale, or <a href="' . esc_url( get_post_type_archive_link( self::PT ) ) . '">browse upcoming auctions</a>.</p>';
+		$n = $next[0];
+		self::$shown[] = $n; // "More upcoming auctions" below does not repeat it.
+		return '<div class="lmf-ended lmf-next"><p>This auction has ended. Next ' . $org . ' auction: <a href="' . esc_url( get_permalink( $n ) ) . '"' . self::track( $n, 'select_auction', 'ended_next' ) . '>' . esc_html( get_the_title( $n ) ) . '</a>, ' . esc_html( self::when( $n ) ) . '.</p>' .
+			'<p>' . $profile . ' · ' . $all . '</p></div>';
 	}
 
 	/** On an auction page, tell GTM which auction it is (event hl_auction_view → GA4 view_auction). */
