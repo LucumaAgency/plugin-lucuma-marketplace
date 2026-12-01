@@ -250,3 +250,14 @@ Para saber de qué grupo de Facebook (o de qué otro lugar) viene cada visita si
   `lm_share_hits` (código ⇒ [visitas, última]). Código en `includes/class-lm-share.php`.
 - Probar tras instalar: `curl -sI "https://heavylisting.com/?g=<código>"` → 302 con `location` que lleva las UTM;
   `?g=noexiste` → 200.
+
+## 0.37.0: códigos de enlaces por API (30-nov-2026)
+
+- `GET lucuma-mkt/v1/share-codes` → `{channels, codes:[{code,name,channel,source,medium,campaign,url,note,created,link,visits,last}]}`.
+- `POST lucuma-mkt/v1/share-codes` con `{code,name,channel?,url?,note?}` (201) o en lote `{codes:[…]}` →
+  `{created:[…], errors:[{index,code,error}]}`. `channel` por defecto `fb-group`.
+- `GET|PATCH|DELETE lucuma-mkt/v1/share-codes/<code>`: ver, editar (nombre, canal, url, nota) o borrar.
+- Permiso: `edit_pages` (la contraseña de aplicación del usuario Developer sirve).
+- Desde 0.37.0 el `utm_campaign` queda fijo al crear el código: renombrar el grupo no parte sus datos en GA4.
+- Panel y API comparten la validación (`LM_Share::upsert`).
+- Cliente local: `marketplace-maquinaria/medicion/enlaces.py` (listar, crear, editar, borrar, lote CSV, enlace).

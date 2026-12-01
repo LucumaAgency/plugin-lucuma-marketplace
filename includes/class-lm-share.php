@@ -38,6 +38,7 @@ class LM_Share {
 		add_action( 'admin_menu', [ __CLASS__, 'menu' ] );
 		add_action( 'admin_post_lm_share_save', [ __CLASS__, 'save' ] );
 		add_action( 'admin_post_lm_share_delete', [ __CLASS__, 'delete' ] );
+		add_action( 'rest_api_init', [ __CLASS__, 'rest' ] );
 	}
 
 	public static function codes(): array {
@@ -106,28 +107,117 @@ class LM_Share {
 		$url     = esc_url_raw( wp_unslash( $_POST['group_url'] ?? '' ) );
 		$note    = sanitize_text_field( wp_unslash( $_POST['note'] ?? '' ) );
 
-		if ( $name === '' ) self::back( 'Falta el nombre.', 'err' );
-		if ( $code === '' ) self::back( 'El código solo admite letras y números (máx. 8).', 'err' );
-		if ( ! isset( self::CHANNELS[ $channel ] ) ) self::back( 'Elige el canal.', 'err' );
-
-		$codes = self::codes();
-		if ( $editing === '' && isset( $codes[ $code ] ) ) self::back( "El código «{$code}» ya existe (es de {$codes[$code]['name']}).", 'err' );
 		if ( $editing !== '' && $editing !== $code ) self::back( 'El código no se puede cambiar: los enlaces ya publicados dejarían de medir. Crea uno nuevo.', 'err' );
+		$r = self::upsert( [ 'code' => $code, 'name' => $name, 'channel' => $channel, 'url' => $url, 'note' => $note ], $editing !== '' );
+		if ( is_wp_error( $r ) ) self::back( $r->get_error_message(), 'err' );
+		self::back( $editing ? "Código «{$code}» actualizado." : "Código «{$code}» creado." );
+	}
 
+	/**
+	 * Crea o actualiza un código. $update=false falla si ya existe; true falla si no existe.
+	 * Devuelve la fila guardada (con 'code') o WP_Error.
+	 */
+	public static function upsert( array $in, bool $update ) {
+		$code    = self::clean_code( $in['code'] ?? '' );
+		$name    = sanitize_text_field( (string) ( $in['name'] ?? '' ) );
+		$channel = sanitize_key( (string) ( $in['channel'] ?? 'fb-group' ) );
+		$codes   = self::codes();
+		$prev    = $codes[ $code ] ?? null;
+		if ( $code === '' ) return new WP_Error( 'lm_code', 'El código solo admite letras y números (máx. 8).' );
+		if ( ! $update && $prev ) return new WP_Error( 'lm_exists', "El código «{$code}» ya existe (es de {$prev['name']})." );
+		if ( $update && ! $prev ) return new WP_Error( 'lm_missing', "El código «{$code}» no existe." );
+		if ( $name === '' ) $name = $prev['name'] ?? '';
+		if ( $name === '' ) return new WP_Error( 'lm_name', 'Falta el nombre.' );
+		if ( ! isset( self::CHANNELS[ $channel ] ) ) return new WP_Error( 'lm_channel', 'Canal no válido. Usa: ' . implode( ', ', array_keys( self::CHANNELS ) ) . '.' );
 		[ $source, $medium ] = self::CHANNELS[ $channel ];
-		$codes[ $code ] = [
+		$row = [
 			'name'     => $name,
 			'channel'  => $channel,
 			'source'   => $source,
 			'medium'   => $medium,
-			'campaign' => sanitize_title( $name ),
-			'url'      => $url,
-			'note'     => $note,
-			'created'  => $codes[ $code ]['created'] ?? time(),
+			// El utm_campaign queda fijo desde la creación: renombrar no parte los datos de GA4.
+			'campaign' => $prev['campaign'] ?? sanitize_title( $name ),
+			'url'      => array_key_exists( 'url', $in ) ? esc_url_raw( (string) $in['url'] ) : ( $prev['url'] ?? '' ),
+			'note'     => array_key_exists( 'note', $in ) ? sanitize_text_field( (string) $in['note'] ) : ( $prev['note'] ?? '' ),
+			'created'  => $prev['created'] ?? time(),
 		];
+		$codes[ $code ] = $row;
 		ksort( $codes );
 		update_option( self::OPT, $codes, true );
-		self::back( $editing ? "Código «{$code}» actualizado." : "Código «{$code}» creado." );
+		return [ 'code' => $code ] + $row;
+	}
+
+	/* ------------------------------------------------------------------ REST lucuma-mkt/v1/share-codes */
+
+	public static function rest() {
+		$perm = fn() => current_user_can( self::CAP );
+		register_rest_route( 'lucuma-mkt/v1', '/share-codes', [
+			[ 'methods' => 'GET', 'callback' => [ __CLASS__, 'rest_list' ], 'permission_callback' => $perm ],
+			[ 'methods' => 'POST', 'callback' => [ __CLASS__, 'rest_create' ], 'permission_callback' => $perm ],
+		] );
+		register_rest_route( 'lucuma-mkt/v1', '/share-codes/(?P<code>[a-z0-9]{1,8})', [
+			[ 'methods' => 'GET', 'callback' => [ __CLASS__, 'rest_get' ], 'permission_callback' => $perm ],
+			[ 'methods' => 'PATCH,PUT,POST', 'callback' => [ __CLASS__, 'rest_update' ], 'permission_callback' => $perm ],
+			[ 'methods' => 'DELETE', 'callback' => [ __CLASS__, 'rest_delete' ], 'permission_callback' => $perm ],
+		] );
+	}
+
+	private static function out( string $code, array $row ): array {
+		$hits = get_option( self::HITS, [] );
+		$h    = $hits[ $code ] ?? [ 0, 0 ];
+		unset( $row['code'] );
+		return [ 'code' => $code ] + $row + [
+			'link'     => add_query_arg( self::PARAM, $code, home_url( '/' ) ),
+			'visits'   => (int) $h[0],
+			'last'     => $h[1] ? gmdate( 'c', $h[1] ) : null,
+		];
+	}
+
+	public static function rest_list() {
+		$r = [];
+		foreach ( self::codes() as $k => $row ) $r[] = self::out( $k, $row );
+		return [ 'channels' => array_map( fn( $c ) => $c[2], self::CHANNELS ), 'codes' => $r ];
+	}
+
+	public static function rest_get( WP_REST_Request $req ) {
+		$codes = self::codes();
+		$code  = $req['code'];
+		if ( ! isset( $codes[ $code ] ) ) return new WP_Error( 'lm_missing', "El código «{$code}» no existe.", [ 'status' => 404 ] );
+		return self::out( $code, $codes[ $code ] );
+	}
+
+	/** POST un objeto {code,name,channel,url?,note?} o {codes:[...]} para varios; en lote responde created/errors. */
+	public static function rest_create( WP_REST_Request $req ) {
+		$body = $req->get_json_params() ?: $req->get_body_params();
+		if ( isset( $body['codes'] ) && is_array( $body['codes'] ) ) {
+			$ok = []; $err = [];
+			foreach ( $body['codes'] as $i => $c ) {
+				$r = self::upsert( (array) $c, false );
+				if ( is_wp_error( $r ) ) $err[] = [ 'index' => $i, 'code' => $c['code'] ?? null, 'error' => $r->get_error_message() ];
+				else $ok[] = self::out( $r['code'], $r );
+			}
+			return [ 'created' => $ok, 'errors' => $err ];
+		}
+		$r = self::upsert( (array) $body, false );
+		if ( is_wp_error( $r ) ) { $r->add_data( [ 'status' => 400 ] ); return $r; }
+		return new WP_REST_Response( self::out( $r['code'], $r ), 201 );
+	}
+
+	public static function rest_update( WP_REST_Request $req ) {
+		$body = (array) ( $req->get_json_params() ?: $req->get_body_params() );
+		$body['code'] = $req['code'];
+		$r = self::upsert( $body, true );
+		if ( is_wp_error( $r ) ) { $r->add_data( [ 'status' => $r->get_error_code() === 'lm_missing' ? 404 : 400 ] ); return $r; }
+		return self::out( $r['code'], $r );
+	}
+
+	public static function rest_delete( WP_REST_Request $req ) {
+		$codes = self::codes();
+		$code  = $req['code'];
+		if ( ! isset( $codes[ $code ] ) ) return new WP_Error( 'lm_missing', "El código «{$code}» no existe.", [ 'status' => 404 ] );
+		unset( $codes[ $code ] );
+		update_option( self::OPT, $codes, true );
+		return [ 'deleted' => $code ];
 	}
 
 	public static function delete() {
