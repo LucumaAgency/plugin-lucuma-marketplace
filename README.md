@@ -226,3 +226,27 @@ Redirecciones de fichas (0.33.0, 24-nov-2026, `class-lm-redirects.php`): una fic
 0.35.0: JSON-LD Organization de la portada con sameAs (Facebook e Instagram de Heavy Listing). Sin dirección: no hay local físico.
 
 0.33.2: un slug viejo (_wp_old_slug, p. ej. las URLs anteriores a la migración del 8-nov) de una ficha publicada va a la ficha, no a su categoría (antes la redirección de 0.33.0 se adelantaba a la de WordPress).
+
+## 0.36.0: enlaces para compartir con origen medido (30-nov-2026)
+
+Para saber de qué grupo de Facebook (o de qué otro lugar) viene cada visita sin pegar enlaces largos con UTM.
+
+- Cada lugar donde se comparte tiene un **código** (letras y números, máx. 8; ideal 2 a 4). Cualquier URL del sitio con
+  `?g=<código>` responde **302** a la misma URL con `utm_source`, `utm_medium` y `utm_campaign` (= nombre del grupo en
+  slug). Ejemplo: `heavylisting.com/auctions/remate-x/?g=pa` →
+  `/auctions/remate-x/?utm_source=facebook&utm_medium=group&utm_campaign=heavy-equipment-for-sale-pa`.
+- Canales: grupo de Facebook (facebook/group), página de Facebook (facebook/page), Instagram, LinkedIn (…/social),
+  WhatsApp (whatsapp/messaging), correo (email/email), otro (other/referral).
+- Código desconocido o mal escrito: la página abre normal, sin redirección ni UTM. Si el enlace ya trae UTM, se respetan.
+- 302 y no 301 para que navegadores y Facebook no guarden la redirección. La vista previa de Facebook sigue mostrando la
+  foto y el título de la página de destino.
+- **Panel:** wp-admin → **Enlaces para compartir** (rol editor o superior). Crear, editar (el código no se cambia: los
+  enlaces ya publicados dejarían de medir) y borrar códigos; guardar el enlace del grupo y una nota (reglas, días);
+  **Armar un enlace**: pegar la página + elegir el código → enlace listo para copiar; buscador en la tabla.
+- **Visitas** por código: contador propio (opción `lm_share_hits`), no cuenta robots ni vistas previas
+  (facebookexternalhit, WhatsApp, LinkedInBot, curl…). El detalle de comportamiento está en GA4: Adquisición →
+  Adquisición de tráfico → dimensión «Campaña de la sesión» (o «Fuente / medio de la sesión»).
+- Datos: opciones `lm_share_codes` (código ⇒ nombre, canal, source, medium, campaign, url, nota, created) y
+  `lm_share_hits` (código ⇒ [visitas, última]). Código en `includes/class-lm-share.php`.
+- Probar tras instalar: `curl -sI "https://heavylisting.com/?g=<código>"` → 302 con `location` que lleva las UTM;
+  `?g=noexiste` → 200.
