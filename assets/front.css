@@ -416,3 +416,9 @@ body.lm-live-auction main .brx-grid:has(.lmf-facts) > :has(.lmf-facts) { order: 
 .lmf-tscroll table { margin: 0 !important; }
 .lmf-tscroll::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 36px; pointer-events: none; background: linear-gradient(to right, rgba(255,255,255,0), #fff); transition: opacity .2s; }
 .lmf-tscroll.at-end::after { opacity: 0; }
+
+/* 0.38.0: "Before you bid" guides on auction and auctioneer pages */
+.lmf-bidguides { margin: 18px 0 0; padding: 14px 16px; border: 1px solid var(--lmf-line); border-radius: var(--lmf-r); font-family: var(--lm-font, inherit); color: var(--lmf-text); }
+.lmf-bidguides strong { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--lmf-muted); margin-bottom: 6px; }
+.lmf-bidguides ul { margin: 0; padding-left: 18px; }
+.lmf-bidguides li { margin: 4px 0; }

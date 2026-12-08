@@ -302,6 +302,7 @@ class LM_Auctioneers {
 		$terms = self::meta( $t, 'lm_terms' );
 		$prose = '';
 		if ( $terms ) $prose .= '<h2>Buyer terms</h2>' . wp_kses_post( $terms );
+		$prose .= LM_Auctions::bid_guides( self::meta( $t, 'lm_state' ) );
 		if ( $past ) {
 			$prose .= '<h2>Past auctions</h2><ul>';
 			foreach ( $past as $id ) $prose .= '<li><a href="' . esc_url( get_permalink( $id ) ) . '">' . esc_html( get_the_title( $id ) ) . '</a> · ' . esc_html( self::date( $id, 'M j, Y' ) ) . '</li>';

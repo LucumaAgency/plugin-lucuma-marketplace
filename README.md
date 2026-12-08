@@ -261,3 +261,8 @@ Para saber de qué grupo de Facebook (o de qué otro lugar) viene cada visita si
 - Desde 0.37.0 el `utm_campaign` queda fijo al crear el código: renombrar el grupo no parte sus datos en GA4.
 - Panel y API comparten la validación (`LM_Share::upsert`).
 - Cliente local: `marketplace-maquinaria/medicion/enlaces.py` (listar, crear, editar, borrar, lote CSV, enlace).
+
+## 0.38.0: "Before you bid" en remates y rematadores (7-dic-2026)
+- Bloque con 4 enlaces (buyer's premium, impuesto PA, transporte, cómo comprar en remate) bajo el botón de cada remate futuro (`[lm_auction_facts]`) y en cada perfil de `/auctioneers/<slug>/`, después de "Buyer terms". `LM_Auctions::bid_guides( $state )`; el de impuesto solo si el estado es PA.
+- Por qué: GSC 8-nov a 5-dic, los remates son las páginas mejor posicionadas (posición 4 a 15) y las guías de impuesto (14), buyer's premium (21) y transporte (35) están en la segunda página. Enlaces internos desde las páginas fuertes.
+- CSS `.lmf-bidguides` en front.css.
