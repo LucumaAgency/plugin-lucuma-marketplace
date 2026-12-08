@@ -422,3 +422,5 @@ body.lm-live-auction main .brx-grid:has(.lmf-facts) > :has(.lmf-facts) { order: 
 .lmf-bidguides strong { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--lmf-muted); margin-bottom: 6px; }
 .lmf-bidguides ul { margin: 0; padding-left: 18px; }
 .lmf-bidguides li { margin: 4px 0; }
+.lmf-bidguides a { color: var(--lm-accent, #174FCA); text-decoration: underline; text-underline-offset: 2px; }
+.lmf-bidguides a:hover { color: var(--lm-accent-dark, var(--lm-accent, #174FCA)); }

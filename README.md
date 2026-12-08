@@ -266,3 +266,4 @@ Para saber de qué grupo de Facebook (o de qué otro lugar) viene cada visita si
 - Bloque con 4 enlaces (buyer's premium, impuesto PA, transporte, cómo comprar en remate) bajo el botón de cada remate futuro (`[lm_auction_facts]`) y en cada perfil de `/auctioneers/<slug>/`, después de "Buyer terms". `LM_Auctions::bid_guides( $state )`; el de impuesto solo si el estado es PA.
 - Por qué: GSC 8-nov a 5-dic, los remates son las páginas mejor posicionadas (posición 4 a 15) y las guías de impuesto (14), buyer's premium (21) y transporte (35) están en la segunda página. Enlaces internos desde las páginas fuertes.
 - CSS `.lmf-bidguides` en front.css.
+- 0.38.1: enlaces del bloque en color de acento y subrayados (en 0.38.0 salían en negro).
