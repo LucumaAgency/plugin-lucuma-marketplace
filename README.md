@@ -267,3 +267,4 @@ Para saber de qué grupo de Facebook (o de qué otro lugar) viene cada visita si
 - Por qué: GSC 8-nov a 5-dic, los remates son las páginas mejor posicionadas (posición 4 a 15) y las guías de impuesto (14), buyer's premium (21) y transporte (35) están en la segunda página. Enlaces internos desde las páginas fuertes.
 - CSS `.lmf-bidguides` en front.css.
 - 0.38.1: enlaces del bloque en color de acento y subrayados (en 0.38.0 salían en negro).
+- 0.38.2 (9-dic-2026): dealer agregado sin correo público (cuenta con correo reservado `…@….invalid`, p. ej. Groff): la ficha no muestra "Email dealer" ni el botón Email/Message de la barra móvil; queda Call y el enlace al aviso original.

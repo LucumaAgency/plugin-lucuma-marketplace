@@ -530,27 +530,29 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 		$place = implode( ', ', array_filter( [ $m( 'lm_city' ), $m( 'lm_state' ) ] ) );
 		$subject = rawurlencode( 'Inquiry: ' . get_the_title( $p ) . ( self::m( $p->ID, 'lm_stock_number' ) ? ' (Stock #' . self::m( $p->ID, 'lm_stock_number' ) . ')' : '' ) );
 		$email = get_the_author_meta( 'user_email', $u );
+		// Aggregated dealers that publish no email get an account at a reserved .invalid address: no email button.
+		if ( str_ends_with( strtolower( $email ), '.invalid' ) ) $email = '';
 		$tel = $phone ? 'tel:' . preg_replace( '/[^0-9+]/', '', $phone ) : '';
-		$mailto = 'mailto:' . $email . '?subject=' . $subject;
+		$mailto = $email ? 'mailto:' . $email . '?subject=' . $subject : '';
 		$form = LM_Inquiry::form( $p, $company, $email );
 		return '<div class="lmf-dealer">' . ( $logo ? wp_get_attachment_image( $logo, 'medium', false, [ 'class' => 'lmf-logo' ] ) : '' ) .
 			'<span class="lmf-kicker">Sold by</span><strong class="lmf-company">' . esc_html( $company ) . '</strong>' .
 			( $place ? '<span class="lmf-meta">' . esc_html( $place ) . '</span>' : '' ) .
 			( $phone ? '<a class="lmf-btn" href="' . esc_attr( $tel ) . '" data-lm-event="call">Call ' . esc_html( $phone ) . '</a>' : '' ) .
 			// Yard units: the inquiry form (E3) replaces the mailto button; it keeps a mailto link inside.
-			( $form ?: '<a class="lmf-btn ghost" href="' . esc_attr( $mailto ) . '" data-lm-event="email">Email dealer</a>' ) .
+			( $form ?: ( $mailto ? '<a class="lmf-btn ghost" href="' . esc_attr( $mailto ) . '" data-lm-event="email">Email dealer</a>' : '' ) ) .
 			'<a class="lmf-more" href="' . esc_url( LM_Dealers::url( $u ) ) . '">More equipment from this dealer →</a>' . self::source( $p->ID, $company ) . '</div>' .
-			self::contact_bar( $p->ID, $tel, $form ? '' : $mailto );
+			self::contact_bar( $p->ID, $tel, $form ? '' : $mailto, (bool) $form );
 	}
 
 	/**
 	 * Up to 991px: a bar fixed at the bottom with Call and Message/Email, shown once the dealer box has scrolled out of view.
 	 * Same data-lm-event values as the box, so GTM and the dealer stats count both.
 	 */
-	private static function contact_bar( int $id, string $tel, string $mailto ): string {
+	private static function contact_bar( int $id, string $tel, string $mailto, bool $form = false ): string {
 		$second = $mailto
 			? '<a class="lmf-btn ghost" href="' . esc_attr( $mailto ) . '" data-lm-event="email">Email</a>'
-			: '<a class="lmf-btn ghost" href="#lmf-inq-' . $id . '" data-lm-event="inquiry_open" data-lmf-open>Message</a>';
+			: ( $form ? '<a class="lmf-btn ghost" href="#lmf-inq-' . $id . '" data-lm-event="inquiry_open" data-lmf-open>Message</a>' : '' );
 		return '<div class="lmf-cbar" aria-hidden="true"><div class="lmf-cbar-in"><span class="lmf-cbar-price">' . esc_html( self::price_text( $id ) ) . '</span>' .
 			( $tel ? '<a class="lmf-btn" href="' . esc_attr( $tel ) . '" data-lm-event="call">Call</a>' : '' ) . $second . '</div></div>' .
 			'<script>(function(){var b=document.currentScript.previousElementSibling,box=b.previousElementSibling;if(!("IntersectionObserver" in window)||!box)return;' .
