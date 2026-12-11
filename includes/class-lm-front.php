@@ -530,6 +530,9 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 		$place = implode( ', ', array_filter( [ $m( 'lm_city' ), $m( 'lm_state' ) ] ) );
 		$subject = rawurlencode( 'Inquiry: ' . get_the_title( $p ) . ( self::m( $p->ID, 'lm_stock_number' ) ? ' (Stock #' . self::m( $p->ID, 'lm_stock_number' ) . ')' : '' ) );
 		$email = get_the_author_meta( 'user_email', $u );
+		// Unclaimed aggregated dealers: buyer emails go to Heavy Listing (lm_contact_email) until the dealer claims its inventory.
+		$contact = sanitize_email( $m( 'lm_contact_email' ) );
+		if ( $contact && is_email( $contact ) ) $email = $contact;
 		// Aggregated dealers that publish no email get an account at a reserved .invalid address: no email button.
 		if ( str_ends_with( strtolower( $email ), '.invalid' ) ) $email = '';
 		$tel = $phone ? 'tel:' . preg_replace( '/[^0-9+]/', '', $phone ) : '';

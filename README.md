@@ -268,3 +268,8 @@ Para saber de qué grupo de Facebook (o de qué otro lugar) viene cada visita si
 - CSS `.lmf-bidguides` en front.css.
 - 0.38.1: enlaces del bloque en color de acento y subrayados (en 0.38.0 salían en negro).
 - 0.38.2 (9-dic-2026): dealer agregado sin correo público (cuenta con correo reservado `…@….invalid`, p. ej. Groff): la ficha no muestra "Email dealer" ni el botón Email/Message de la barra móvil; queda Call y el enlace al aviso original.
+
+## 0.39.0: correo de contacto de dealers no reclamados (11-dic-2026)
+- Meta de usuario `lm_contact_email` (REST `/wp/v2/users/<id>`, solo admins). Si tiene un correo válido, la ficha lo usa en lugar del correo de la cuenta en "Email dealer", en el botón Email de la barra móvil y en "Write to the dealer" del formulario. Gana sobre el `.invalid` de 0.38.2 (con él, el botón vuelve a salir).
+- Uso: dealers agregados que no reclamaron su inventario → `carlosm@heavylisting.com` (decisión del usuario 11-dic). Las cuentas WP conservan su correo propio (WP no deja repetir correo entre cuentas). Al reclamar: borrar el meta (`""`) y la ficha vuelve al correo de la cuenta.
+- No entra en la sincronización de perfil desde Yard (`class-lm-sync.php`), así que Yard no lo pisa. El formulario de consulta va por Yard y avisa al `Dealer.email` de Yard, que para los no reclamados también es carlosm.

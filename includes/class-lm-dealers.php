@@ -31,7 +31,9 @@ class LM_Dealers {
 
 	/** Public business profile fields in REST (/wp/v2/users), editable by admins (set up dealers for them). */
 	public static function register_meta() {
-		foreach ( [ 'lm_company', 'lm_phone', 'lm_website', 'lm_address', 'lm_city', 'lm_state', 'lm_zip', 'lm_opening_hours', 'lm_gbp' ] as $k ) {
+		// lm_contact_email (0.39.0): Heavy Listing's address while an aggregated dealer has not claimed its inventory.
+		// Not part of the Yard profile sync: set and cleared only here (REST /wp/v2/users).
+		foreach ( [ 'lm_company', 'lm_phone', 'lm_website', 'lm_address', 'lm_city', 'lm_state', 'lm_zip', 'lm_opening_hours', 'lm_gbp', 'lm_contact_email' ] as $k ) {
 			register_meta( 'user', $k, [ 'type' => 'string', 'single' => true, 'show_in_rest' => true,
 				'auth_callback' => fn() => current_user_can( 'edit_users' ) ] );
 		}
