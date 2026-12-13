@@ -411,22 +411,23 @@ class LM_Auctions {
 		return ( self::ended( $id ) && ! $live ? self::ended_note( $id ) : '' ) .
 			'<dl class="lmf-facts">' . $out . '</dl>' .
 			( $live ? LM_Live::shortcode() : self::main_button( $id, 'auction_page' ) ) .
-			( self::ended( $id ) ? '' : self::bid_guides( (string) self::m( $id, 'lm_state' ) ) );
+			self::bid_guides( (string) self::m( $id, 'lm_state' ), self::ended( $id ) ? 'Buying at the next auction' : 'Before you bid' );
 	}
 
 	/**
 	 * "Before you bid" (0.38.0): links from every auction and auctioneer page to the guides that sit on Google's
 	 * second page (buyer's premium, PA sales tax, transport). Auction pages are the site's best ranked pages, so
 	 * these links pass them the most weight. PA tax only for PA sales.
+	 * 0.39.1: also on ended auctions (people find them searching the sale's name), titled "Buying at the next auction".
 	 */
-	public static function bid_guides( string $state = 'PA' ): string {
+	public static function bid_guides( string $state = 'PA', string $heading = 'Before you bid' ): string {
 		$links = [ '/buyers-premium-equipment-auctions/' => 'Buyer\'s premium: what it adds to your bid' ];
 		if ( $state === '' || strtoupper( $state ) === 'PA' ) $links['/pa-sales-tax-heavy-equipment/'] = 'PA sales tax on auction equipment (6%, 7% or 8%)';
 		$links['/transport-heavy-equipment-pennsylvania/'] = 'Hauling it home: transport costs and permits';
 		$links['/how-to-buy-at-equipment-auction/'] = 'How to buy at an equipment auction';
 		$out = '';
 		foreach ( $links as $u => $l ) $out .= '<li><a href="' . esc_url( home_url( $u ) ) . '">' . esc_html( $l ) . '</a></li>';
-		return '<div class="lmf-bidguides"><strong>Before you bid</strong><ul>' . $out . '</ul></div>';
+		return '<div class="lmf-bidguides"><strong>' . esc_html( $heading ) . '</strong><ul>' . $out . '</ul></div>';
 	}
 
 	/**
