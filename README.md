@@ -273,3 +273,8 @@ Para saber de qué grupo de Facebook (o de qué otro lugar) viene cada visita si
 - Meta de usuario `lm_contact_email` (REST `/wp/v2/users/<id>`, solo admins). Si tiene un correo válido, la ficha lo usa en lugar del correo de la cuenta en "Email dealer", en el botón Email de la barra móvil y en "Write to the dealer" del formulario. Gana sobre el `.invalid` de 0.38.2 (con él, el botón vuelve a salir).
 - Uso: dealers agregados que no reclamaron su inventario → `carlosm@heavylisting.com` (decisión del usuario 11-dic). Las cuentas WP conservan su correo propio (WP no deja repetir correo entre cuentas). Al reclamar: borrar el meta (`""`) y la ficha vuelve al correo de la cuenta.
 - No entra en la sincronización de perfil desde Yard (`class-lm-sync.php`), así que Yard no lo pisa. El formulario de consulta va por Yard y avisa al `Dealer.email` de Yard, que para los no reclamados también es carlosm.
+
+## 0.39.2: contador de enlaces para compartir más limpio (20-dic-2026)
+- El contador de visitas por código (`lm_share_hits`) ya no cuenta usuarios con sesión iniciada (equipo, dealers) ni los robots de Meta `meta-externalagent` y `meta-externalfetcher` (antes solo `facebookexternalhit` y `facebookcatalog`).
+- La redirección con UTM sigue igual para todos: GA4 recibe la visita aunque no sume en el contador.
+- Por qué: el 20-dic cada grupo nuevo sumó 2 visitas en el mismo minuto de crear el código y GA4 no mostraba visitas en todos los grupos.

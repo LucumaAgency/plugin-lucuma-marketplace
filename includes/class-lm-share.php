@@ -63,7 +63,8 @@ class LM_Share {
 		foreach ( array_keys( $utm ) as $k ) if ( isset( $_GET[ $k ] ) ) unset( $utm[ $k ] );
 		$url = add_query_arg( array_map( 'rawurlencode', $utm ), $url );
 
-		if ( ! self::is_bot() ) self::count( $code );
+		// 0.39.2: no cuentan robots ni usuarios con sesión iniciada (equipo, dealers probando sus enlaces).
+		if ( ! self::is_bot() && ! is_user_logged_in() ) self::count( $code );
 		nocache_headers();
 		wp_safe_redirect( $url, 302, 'Lucuma Marketplace share' );
 		exit;
@@ -71,7 +72,7 @@ class LM_Share {
 
 	private static function is_bot(): bool {
 		$ua = strtolower( $_SERVER['HTTP_USER_AGENT'] ?? '' );
-		return $ua === '' || (bool) preg_match( '/bot|crawl|spider|slurp|facebookexternalhit|facebookcatalog|preview|whatsapp|linkedinbot|embedly|curl|wget|python/', $ua );
+		return $ua === '' || (bool) preg_match( '/bot|crawl|spider|slurp|facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|preview|whatsapp|linkedinbot|embedly|curl|wget|python/', $ua );
 	}
 
 	private static function count( string $code ) {
