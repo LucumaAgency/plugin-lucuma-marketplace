@@ -364,17 +364,23 @@ class LM_Share {
 			<h2 style="margin-top:28px">Por página (<?php echo count( $pages ); ?>)</h2>
 			<p class="description" style="max-width:780px">A qué página llegó cada visita con código, y desde qué código. Cuenta desde la versión 0.40.0 (21-dic-2026): las visitas anteriores están solo en el total de cada código.</p>
 			<table class="widefat striped" style="margin-top:8px">
-				<thead><tr><th>Página</th><th>Visitas</th><th>Última</th><th>Desde</th></tr></thead>
+				<thead><tr><th>Página</th><th>Visitas</th><th>Última</th><th>Desde (enlace por código)</th><th></th></tr></thead>
 				<tbody>
 				<?php if ( ! $pages ) : ?>
-					<tr><td colspan="4">Todavía no hay visitas registradas por página.</td></tr>
+					<tr><td colspan="5">Todavía no hay visitas registradas por página.</td></tr>
 				<?php endif; ?>
 				<?php foreach ( $pages as $path => [ $t, $last, $by ] ) : ?>
 					<tr>
 						<td><a href="<?php echo esc_url( home_url( $path ) ); ?>" target="_blank" rel="noopener"><code><?php echo esc_html( $path ); ?></code></a></td>
 						<td><strong><?php echo (int) $t; ?></strong></td>
 						<td><?php echo $last ? esc_html( wp_date( 'j M', $last ) ) : '—'; ?></td>
-						<td><?php echo esc_html( implode( ' · ', array_map( fn( $c, $n ) => $c . ' ' . $n, array_keys( $by ), $by ) ) ); ?></td>
+						<td class="lm-from"><?php foreach ( $by as $c => $n ) :
+							$plink = add_query_arg( self::PARAM, $c, home_url( $path ) ); ?>
+							<span class="lm-chip" title="<?php echo esc_attr( ( $codes[ $c ]['name'] ?? 'Código borrado' ) . ' · ' . $plink ); ?>"><code><?php echo esc_html( $c ); ?></code> <?php echo (int) $n; ?>
+								<?php if ( isset( $codes[ $c ] ) ) : ?><button type="button" class="button button-small" data-copy-text="<?php echo esc_attr( $plink ); ?>">Copiar</button><?php endif; ?></span>
+						<?php endforeach; ?></td>
+						<td style="white-space:nowrap"><button type="button" class="button button-small" data-copy-text="<?php echo esc_attr( home_url( $path ) ); ?>" title="Copia la dirección sin código">Copiar</button>
+							<button type="button" class="button button-small" data-build="<?php echo esc_attr( home_url( $path ) ); ?>" title="Lleva esta página a «Armar un enlace» para elegir otro código">Editar</button></td>
 					</tr>
 				<?php endforeach; ?>
 				</tbody>
@@ -387,6 +393,7 @@ class LM_Share {
 			.lm-card{max-width:none;flex:1;min-width:340px;padding:4px 20px 12px}
 			.lm-share td{vertical-align:top}
 			.lm-link{font-size:12px}
+			.lm-chip{display:inline-flex;align-items:center;gap:6px;margin:0 10px 6px 0;white-space:nowrap}
 		</style>
 		<script>
 		(function(){
@@ -409,6 +416,8 @@ class LM_Share {
 				try{ const x=new URL(u.value.trim()); x.searchParams.delete('g'); x.searchParams.set('g',c.value); o.value=x.toString(); }
 				catch(e){ o.value='Pega una dirección completa (https://...)'; } }
 			u&&u.addEventListener('input',build); c&&c.addEventListener('change',build);
+			document.querySelectorAll('[data-build]').forEach(b=>b.addEventListener('click',()=>{ if(!u) return;
+				u.value=b.dataset.build; build(); u.closest('.lm-card').scrollIntoView({behavior:'smooth',block:'center'}); setTimeout(()=>c&&c.focus(),400); }));
 			function copy(t,b){ navigator.clipboard.writeText(t).then(()=>{const l=b.textContent;b.textContent='¡Copiado!';setTimeout(()=>b.textContent=l,1200);}); }
 			document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>{const t=document.querySelector(b.dataset.copy).value; if(t) copy(t,b);}));
 			document.querySelectorAll('[data-copy-text]').forEach(b=>b.addEventListener('click',()=>copy(b.dataset.copyText,b)));

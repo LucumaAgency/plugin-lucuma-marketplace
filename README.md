@@ -276,7 +276,7 @@ Para saber de qué grupo de Facebook (o de qué otro lugar) viene cada visita si
 
 ## 0.40.0: enlaces para compartir, visitas por página (21-dic-2026)
 - Además del total por código, cada visita con `?g=` guarda a qué página llegó (opción `lm_share_page_hits`: ruta → código → [visitas, última fecha]). Ruta normalizada: sin dominio ni parámetros, minúsculas, barra final. No cuenta 404; máximo 300 rutas. Mismas reglas que el total: sin robots ni usuarios con sesión.
-- Panel «Enlaces para compartir»: tabla nueva «Por página» (visitas, última, desde qué códigos) y, en «Armar un enlace», cuántas visitas con código lleva la página pegada (y cuántas desde el código elegido).
+- Panel «Enlaces para compartir»: tabla nueva «Por página» (visitas, última, desde qué códigos, con «Copiar» el enlace de esa página con cada código; y por fila «Copiar» la dirección sin código y «Editar», que la lleva a «Armar un enlace») y, en «Armar un enlace», cuántas visitas con código lleva la página pegada (y cuántas desde el código elegido).
 - REST `GET share-codes`: `pages` (por página, con desglose por código) y cada código trae `pages` (sus visitas por página). Cliente: `medicion/enlaces.py paginas [--codigo X]`.
 - Las visitas anteriores a esta versión quedan solo en el total de cada código.
 - Por qué: con la landing /pa-auctions-this-winter/ el mismo código se comparte hacia varias páginas y el total por código no decía cuál funcionó.
