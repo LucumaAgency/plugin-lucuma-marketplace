@@ -11,6 +11,8 @@
  * Panel en wp-admin -> "Enlaces para compartir": crear, editar y borrar códigos, armar el enlace corto de
  * cualquier página y ver cuántas visitas trajo cada código (contador propio, sin bots).
  * Datos: opción lm_share_codes (código => datos) y lm_share_hits (código => [visitas, última fecha]).
+ * 0.40.0: además lm_share_page_hits (ruta => código => [visitas, última fecha]): qué página abrió cada
+ * visita (landing). Solo páginas que existen (no 404), máximo MAX_PAGES rutas.
  */
 defined( 'ABSPATH' ) || exit;
 
@@ -18,6 +20,8 @@ class LM_Share {
 
 	const OPT   = 'lm_share_codes';
 	const HITS  = 'lm_share_hits';
+	const PHITS = 'lm_share_page_hits';
+	const MAX_PAGES = 300;
 	const PARAM = 'g';
 	const PAGE  = 'lm-share';
 	const CAP   = 'edit_pages';
@@ -64,7 +68,10 @@ class LM_Share {
 		$url = add_query_arg( array_map( 'rawurlencode', $utm ), $url );
 
 		// 0.39.2: no cuentan robots ni usuarios con sesión iniciada (equipo, dealers probando sus enlaces).
-		if ( ! self::is_bot() && ! is_user_logged_in() ) self::count( $code );
+		if ( ! self::is_bot() && ! is_user_logged_in() ) {
+			self::count( $code );
+			if ( ! is_404() ) self::count_page( self::path( $_SERVER['REQUEST_URI'] ?? '/' ), $code );
+		}
 		nocache_headers();
 		wp_safe_redirect( $url, 302, 'Lucuma Marketplace share' );
 		exit;
@@ -81,6 +88,36 @@ class LM_Share {
 		$h = $hits[ $code ] ?? [ 0, 0 ];
 		$hits[ $code ] = [ (int) $h[0] + 1, time() ];
 		update_option( self::HITS, $hits, false );
+	}
+
+	/** Ruta normalizada de la landing: sin dominio ni parámetros, en minúsculas, con barra final. */
+	public static function path( string $uri ): string {
+		$p = strtolower( (string) wp_parse_url( preg_replace( '#^/+#', '/', $uri ), PHP_URL_PATH ) );
+		$p = '/' . trim( preg_replace( '#/+#', '/', $p ), '/' );
+		return $p === '/' ? '/' : $p . '/';
+	}
+
+	private static function count_page( string $path, string $code ) {
+		$ph = get_option( self::PHITS, [] );
+		if ( ! is_array( $ph ) ) $ph = [];
+		if ( ! isset( $ph[ $path ] ) && count( $ph ) >= self::MAX_PAGES ) return;
+		$h = $ph[ $path ][ $code ] ?? [ 0, 0 ];
+		$ph[ $path ][ $code ] = [ (int) $h[0] + 1, time() ];
+		update_option( self::PHITS, $ph, false );
+	}
+
+	/** Visitas por página: [ruta => [total, última, [código => visitas]]], de más a menos visitas. */
+	public static function pages(): array {
+		$ph = get_option( self::PHITS, [] );
+		$r  = [];
+		foreach ( is_array( $ph ) ? $ph : [] as $path => $by ) {
+			$t = 0; $last = 0; $codes = [];
+			foreach ( (array) $by as $c => $h ) { $t += (int) $h[0]; $last = max( $last, (int) $h[1] ); $codes[ $c ] = (int) $h[0]; }
+			arsort( $codes );
+			$r[ $path ] = [ $t, $last, $codes ];
+		}
+		uasort( $r, fn( $a, $b ) => $b[0] <=> $a[0] );
+		return $r;
 	}
 
 	public static function clean_code( $s ): string {
@@ -166,18 +203,24 @@ class LM_Share {
 	private static function out( string $code, array $row ): array {
 		$hits = get_option( self::HITS, [] );
 		$h    = $hits[ $code ] ?? [ 0, 0 ];
+		$pg   = [];
+		foreach ( (array) get_option( self::PHITS, [] ) as $path => $by ) if ( isset( $by[ $code ] ) ) $pg[ $path ] = (int) $by[ $code ][0];
+		arsort( $pg );
 		unset( $row['code'] );
 		return [ 'code' => $code ] + $row + [
 			'link'     => add_query_arg( self::PARAM, $code, home_url( '/' ) ),
 			'visits'   => (int) $h[0],
 			'last'     => $h[1] ? gmdate( 'c', $h[1] ) : null,
+			'pages'    => $pg,
 		];
 	}
 
 	public static function rest_list() {
 		$r = [];
 		foreach ( self::codes() as $k => $row ) $r[] = self::out( $k, $row );
-		return [ 'channels' => array_map( fn( $c ) => $c[2], self::CHANNELS ), 'codes' => $r ];
+		$pages = [];
+		foreach ( self::pages() as $path => [ $t, $last, $by ] ) $pages[] = [ 'path' => $path, 'visits' => $t, 'last' => $last ? gmdate( 'c', $last ) : null, 'codes' => $by ];
+		return [ 'channels' => array_map( fn( $c ) => $c[2], self::CHANNELS ), 'codes' => $r, 'pages' => $pages ];
 	}
 
 	public static function rest_get( WP_REST_Request $req ) {
@@ -285,6 +328,7 @@ class LM_Share {
 						</select></label></p>
 					<p><input type="text" id="lm-b-out" class="large-text code" readonly placeholder="El enlace aparece aquí"></p>
 					<p><button type="button" class="button button-primary" data-copy="#lm-b-out">Copiar enlace</button></p>
+					<p class="description" id="lm-b-stats"></p>
 				</div>
 			</div>
 
@@ -316,6 +360,26 @@ class LM_Share {
 				<?php endforeach; ?>
 				</tbody>
 			</table>
+			<?php $pages = self::pages(); ?>
+			<h2 style="margin-top:28px">Por página (<?php echo count( $pages ); ?>)</h2>
+			<p class="description" style="max-width:780px">A qué página llegó cada visita con código, y desde qué código. Cuenta desde la versión 0.40.0 (21-dic-2026): las visitas anteriores están solo en el total de cada código.</p>
+			<table class="widefat striped" style="margin-top:8px">
+				<thead><tr><th>Página</th><th>Visitas</th><th>Última</th><th>Desde</th></tr></thead>
+				<tbody>
+				<?php if ( ! $pages ) : ?>
+					<tr><td colspan="4">Todavía no hay visitas registradas por página.</td></tr>
+				<?php endif; ?>
+				<?php foreach ( $pages as $path => [ $t, $last, $by ] ) : ?>
+					<tr>
+						<td><a href="<?php echo esc_url( home_url( $path ) ); ?>" target="_blank" rel="noopener"><code><?php echo esc_html( $path ); ?></code></a></td>
+						<td><strong><?php echo (int) $t; ?></strong></td>
+						<td><?php echo $last ? esc_html( wp_date( 'j M', $last ) ) : '—'; ?></td>
+						<td><?php echo esc_html( implode( ' · ', array_map( fn( $c, $n ) => $c . ' ' . $n, array_keys( $by ), $by ) ) ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+
 			<p class="description" style="margin-top:10px">«Visitas» cuenta personas que entraron con el código (no cuenta robots ni la vista previa de Facebook o WhatsApp). El detalle de lo que hicieron en el sitio está en GA4: Adquisición → Adquisición de tráfico → Campaña de la sesión.</p>
 		</div>
 		<style>
@@ -333,8 +397,15 @@ class LM_Share {
 					const w=name.value.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g,'').split(/\s+/).filter(x=>x&&!['for','the','and','of','de','la','el','y','sale','group','grupo'].includes(x));
 					code.value=w.map(x=>x[0]).join('').slice(0,4); });
 			}
-			const u=document.getElementById('lm-b-url'), c=document.getElementById('lm-b-code'), o=document.getElementById('lm-b-out');
-			function build(){ if(!u.value||!c.value){o.value='';return;}
+			const u=document.getElementById('lm-b-url'), c=document.getElementById('lm-b-code'), o=document.getElementById('lm-b-out'), st=document.getElementById('lm-b-stats');
+			const PH=<?php echo wp_json_encode( array_map( fn( $x ) => [ $x[0], $x[2] ], $pages ) ); ?>;
+			function stats(){ if(!st) return; st.textContent='';
+				try{ let p=new URL(u.value.trim()).pathname.toLowerCase().replace(/\/+/g,'/').replace(/^\/|\/$/g,''); p=p?'/'+p+'/':'/';
+					const h=PH[p]; if(!h){ st.textContent=u.value?'Esta página todavía no tiene visitas con código.':''; return; }
+					const n=c.value&&h[1][c.value]?h[1][c.value]:0;
+					st.textContent='Esta página lleva '+h[0]+' visitas con código'+(c.value?' ('+n+' desde '+c.value+')':'')+'.';
+				}catch(e){} }
+			function build(){ stats(); if(!u.value||!c.value){o.value='';return;}
 				try{ const x=new URL(u.value.trim()); x.searchParams.delete('g'); x.searchParams.set('g',c.value); o.value=x.toString(); }
 				catch(e){ o.value='Pega una dirección completa (https://...)'; } }
 			u&&u.addEventListener('input',build); c&&c.addEventListener('change',build);

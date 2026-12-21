@@ -274,6 +274,13 @@ Para saber de qué grupo de Facebook (o de qué otro lugar) viene cada visita si
 - Uso: dealers agregados que no reclamaron su inventario → `carlosm@heavylisting.com` (decisión del usuario 11-dic). Las cuentas WP conservan su correo propio (WP no deja repetir correo entre cuentas). Al reclamar: borrar el meta (`""`) y la ficha vuelve al correo de la cuenta.
 - No entra en la sincronización de perfil desde Yard (`class-lm-sync.php`), así que Yard no lo pisa. El formulario de consulta va por Yard y avisa al `Dealer.email` de Yard, que para los no reclamados también es carlosm.
 
+## 0.40.0: enlaces para compartir, visitas por página (21-dic-2026)
+- Además del total por código, cada visita con `?g=` guarda a qué página llegó (opción `lm_share_page_hits`: ruta → código → [visitas, última fecha]). Ruta normalizada: sin dominio ni parámetros, minúsculas, barra final. No cuenta 404; máximo 300 rutas. Mismas reglas que el total: sin robots ni usuarios con sesión.
+- Panel «Enlaces para compartir»: tabla nueva «Por página» (visitas, última, desde qué códigos) y, en «Armar un enlace», cuántas visitas con código lleva la página pegada (y cuántas desde el código elegido).
+- REST `GET share-codes`: `pages` (por página, con desglose por código) y cada código trae `pages` (sus visitas por página). Cliente: `medicion/enlaces.py paginas [--codigo X]`.
+- Las visitas anteriores a esta versión quedan solo en el total de cada código.
+- Por qué: con la landing /pa-auctions-this-winter/ el mismo código se comparte hacia varias páginas y el total por código no decía cuál funcionó.
+
 ## 0.39.2: contador de enlaces para compartir más limpio (20-dic-2026)
 - El contador de visitas por código (`lm_share_hits`) ya no cuenta usuarios con sesión iniciada (equipo, dealers) ni los robots de Meta `meta-externalagent` y `meta-externalfetcher` (antes solo `facebookexternalhit` y `facebookcatalog`).
 - La redirección con UTM sigue igual para todos: GA4 recibe la visita aunque no sume en el contador.
