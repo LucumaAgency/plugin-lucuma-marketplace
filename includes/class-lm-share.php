@@ -166,6 +166,16 @@ class LM_Share {
 		if ( $update && ! $prev ) return new WP_Error( 'lm_missing', "El código «{$code}» no existe." );
 		if ( $name === '' ) $name = $prev['name'] ?? '';
 		if ( $name === '' ) return new WP_Error( 'lm_name', 'Falta el nombre.' );
+		// 0.40.0: grupos distintos pueden llamarse igual. El enlace del grupo es lo que los distingue:
+		// si otro código ya tiene ese mismo enlace, es el mismo grupo.
+		$new_url = array_key_exists( 'url', $in ) ? esc_url_raw( (string) $in['url'] ) : ( $prev['url'] ?? '' );
+		if ( $new_url !== '' ) {
+			foreach ( $codes as $k => $c ) {
+				if ( $k !== $code && ! empty( $c['url'] ) && self::same_url( $c['url'], $new_url ) ) {
+					return new WP_Error( 'lm_same_group', "Ese grupo ya tiene el código «{$k}» ({$c['name']}). Usa ese código." );
+				}
+			}
+		}
 		if ( ! isset( self::CHANNELS[ $channel ] ) ) return new WP_Error( 'lm_channel', 'Canal no válido. Usa: ' . implode( ', ', array_keys( self::CHANNELS ) ) . '.' );
 		[ $source, $medium ] = self::CHANNELS[ $channel ];
 		$row = [
@@ -174,8 +184,8 @@ class LM_Share {
 			'source'   => $source,
 			'medium'   => $medium,
 			// El utm_campaign queda fijo desde la creación: renombrar no parte los datos de GA4.
-			'campaign' => $prev['campaign'] ?? sanitize_title( $name ),
-			'url'      => array_key_exists( 'url', $in ) ? esc_url_raw( (string) $in['url'] ) : ( $prev['url'] ?? '' ),
+			'campaign' => $prev['campaign'] ?? self::unique_campaign( sanitize_title( $name ), $code, $codes ),
+			'url'      => $new_url,
 			'note'     => array_key_exists( 'note', $in ) ? sanitize_text_field( (string) $in['note'] ) : ( $prev['note'] ?? '' ),
 			'created'  => $prev['created'] ?? time(),
 		];
@@ -183,6 +193,27 @@ class LM_Share {
 		ksort( $codes );
 		update_option( self::OPT, $codes, true );
 		return [ 'code' => $code ] + $row;
+	}
+
+	/** utm_campaign del nombre; si otro código ya la usa (grupos con el mismo nombre), se le suma el código. */
+	private static function unique_campaign( string $base, string $code, array $codes ): string {
+		$used = array_column( array_diff_key( $codes, [ $code => 1 ] ), 'campaign' );
+		return in_array( $base, $used, true ) ? $base . '-' . $code : $base;
+	}
+
+	/** Mismo grupo: compara host y ruta sin «www.», «m.», parámetros ni barra final. */
+	private static function same_url( string $a, string $b ): bool {
+		$n = function ( string $u ) {
+			$h = preg_replace( '/^(www|m|web|mbasic)\./', '', strtolower( (string) wp_parse_url( $u, PHP_URL_HOST ) ) );
+			return $h . rtrim( strtolower( (string) wp_parse_url( $u, PHP_URL_PATH ) ), '/' );
+		};
+		return $n( $a ) === $n( $b );
+	}
+
+	/** Códigos con el mismo nombre que $code (para avisar en el panel). */
+	private static function twins( string $code, array $codes ): array {
+		$name = strtolower( trim( $codes[ $code ]['name'] ?? '' ) );
+		return array_keys( array_filter( $codes, fn( $c, $k ) => $k !== $code && strtolower( trim( $c['name'] ) ) === $name, ARRAY_FILTER_USE_BOTH ) );
 	}
 
 	/* ------------------------------------------------------------------ REST lucuma-mkt/v1/share-codes */
@@ -298,7 +329,8 @@ class LM_Share {
 						<input type="hidden" name="action" value="lm_share_save">
 						<input type="hidden" name="editing" value="<?php echo esc_attr( $e ? $edit : '' ); ?>">
 						<p><label><strong>Nombre del grupo o lugar</strong><br>
-							<input type="text" name="name" id="lm-name" class="regular-text" required value="<?php echo esc_attr( $e['name'] ?? '' ); ?>" placeholder="Heavy Equipment For Sale PA"></label></p>
+							<input type="text" name="name" id="lm-name" class="regular-text" required value="<?php echo esc_attr( $e['name'] ?? '' ); ?>" placeholder="Heavy Equipment For Sale PA"></label>
+							<span class="description" id="lm-twin" style="display:block;color:#996800;max-width:420px"></span></p>
 						<p><label><strong>Canal</strong><br>
 							<select name="channel">
 								<?php foreach ( self::CHANNELS as $k => $c ) : ?>
@@ -307,7 +339,7 @@ class LM_Share {
 							</select></label></p>
 						<p><label><strong>Código</strong> <span class="description">letras y números, corto (2 a 4 es ideal)</span><br>
 							<input type="text" name="code" id="lm-code" maxlength="8" required value="<?php echo esc_attr( $e ? $edit : '' ); ?>" <?php echo $e ? 'readonly' : ''; ?> placeholder="pa" style="width:120px"></label></p>
-						<p><label><strong>Enlace del grupo</strong> <span class="description">opcional, para entrar rápido</span><br>
+						<p><label><strong>Enlace del grupo</strong> <span class="description" id="lm-url-hint">opcional, para entrar rápido (y para distinguir grupos con el mismo nombre)</span><br>
 							<input type="url" name="group_url" class="regular-text" value="<?php echo esc_attr( $e['url'] ?? '' ); ?>" placeholder="https://www.facebook.com/groups/..."></label></p>
 						<p><label><strong>Nota</strong> <span class="description">opcional (reglas del grupo, días que permite publicar...)</span><br>
 							<input type="text" name="note" class="regular-text" value="<?php echo esc_attr( $e['note'] ?? '' ); ?>"></label></p>
@@ -349,6 +381,8 @@ class LM_Share {
 						<td><?php echo esc_html( $c['name'] ); ?>
 							<?php if ( ! empty( $c['url'] ) ) : ?> <a href="<?php echo esc_url( $c['url'] ); ?>" target="_blank" rel="noopener" title="Abrir el grupo">↗</a><?php endif; ?>
 							<?php if ( ! empty( $c['note'] ) ) : ?><br><span class="description"><?php echo esc_html( $c['note'] ); ?></span><?php endif; ?>
+							<?php if ( $tw = self::twins( $k, $codes ) ) : ?><br><span class="description" style="color:#996800">Mismo nombre que <?php echo esc_html( implode( ', ', $tw ) ); ?><?php echo empty( $c['url'] ) ? ': agrega el enlace del grupo para distinguirlos' : ''; ?>.</span><?php endif; ?>
+							<?php if ( ! empty( $c['url'] ) ) : ?><br><span class="description"><?php echo esc_html( preg_replace( '#^https?://(www\.|m\.)?#', '', untrailingslashit( $c['url'] ) ) ); ?></span><?php endif; ?>
 							<br><span class="description">utm_campaign=<?php echo esc_html( $c['campaign'] ); ?></span></td>
 						<td><?php echo esc_html( self::CHANNELS[ $c['channel'] ][2] ?? $c['channel'] ); ?></td>
 						<td><?php echo (int) $h[0]; ?></td>
@@ -397,13 +431,20 @@ class LM_Share {
 		</style>
 		<script>
 		(function(){
-			const name=document.getElementById('lm-name'), code=document.getElementById('lm-code');
+			const name=document.getElementById('lm-name'), code=document.getElementById('lm-code'), twin=document.getElementById('lm-twin');
+			const CODES=<?php echo wp_json_encode( (object) array_map( fn( $c ) => $c['name'], $codes ) ); ?>, EDIT=<?php echo wp_json_encode( $e ? $edit : '' ); ?>;
+			function free(base){ base=base||'g'; if(!(base in CODES)) return base;
+				for(let i=2;i<100;i++){ const c=base.slice(0,8-String(i).length)+i; if(!(c in CODES)) return c; } return base; }
+			function twins(){ if(!twin) return; const n=name.value.trim().toLowerCase();
+				const t=Object.keys(CODES).filter(k=>k!==EDIT&&CODES[k].trim().toLowerCase()===n);
+				twin.textContent=t.length?'Ya hay un grupo con este nombre ('+t.join(', ')+'). Si es otro grupo, sigue: tendrá su propio código y su propia campaña en GA4. Pega abajo el enlace del grupo para distinguirlos.':''; }
 			if(name&&code&&!code.readOnly){
 				let touched=false; code.addEventListener('input',()=>{touched=true});
-				name.addEventListener('input',()=>{ if(touched) return;
+				name.addEventListener('input',()=>{ twins(); if(touched) return;
 					const w=name.value.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g,'').split(/\s+/).filter(x=>x&&!['for','the','and','of','de','la','el','y','sale','group','grupo'].includes(x));
-					code.value=w.map(x=>x[0]).join('').slice(0,4); });
+					code.value=w.length?free(w.map(x=>x[0]).join('').slice(0,4)):''; });
 			}
+			name&&name.addEventListener('input',()=>{ if(code&&code.readOnly) twins(); });
 			const u=document.getElementById('lm-b-url'), c=document.getElementById('lm-b-code'), o=document.getElementById('lm-b-out'), st=document.getElementById('lm-b-stats');
 			const PH=<?php echo wp_json_encode( array_map( fn( $x ) => [ $x[0], $x[2] ], $pages ) ); ?>;
 			function stats(){ if(!st) return; st.textContent='';
