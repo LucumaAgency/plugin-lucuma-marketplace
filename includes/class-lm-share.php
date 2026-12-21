@@ -201,13 +201,23 @@ class LM_Share {
 		return in_array( $base, $used, true ) ? $base . '-' . $code : $base;
 	}
 
-	/** Mismo grupo: compara host y ruta sin «www.», «m.», parámetros ni barra final. */
+	/**
+	 * Identidad del grupo a partir de su enlace. Facebook: lo que va después de /groups/ (sirve con www., m.,
+	 * fb.com, /posts/..., ?ref=share...). Otros sitios: host + ruta, sin www./m., parámetros ni barra final.
+	 * Límite: el mismo grupo con su número (/groups/123...) y con su nombre corto (/groups/nombre) no se
+	 * reconoce como igual, y los enlaces /share/g/... de la app tampoco (Facebook no dice a qué grupo llevan).
+	 */
+	public static function group_key( string $u ): string {
+		if ( $u === '' ) return '';
+		if ( ! preg_match( '#^[a-z]+://#i', $u ) ) $u = 'https://' . $u;
+		$h = preg_replace( '/^(www|m|web|mbasic|touch)\./', '', strtolower( (string) wp_parse_url( $u, PHP_URL_HOST ) ) );
+		$p = strtolower( (string) wp_parse_url( $u, PHP_URL_PATH ) );
+		if ( in_array( $h, [ 'facebook.com', 'fb.com' ], true ) && preg_match( '#^/groups/([^/]+)#', $p, $m ) ) return 'fb-group:' . $m[1];
+		return $h . rtrim( $p, '/' );
+	}
+
 	private static function same_url( string $a, string $b ): bool {
-		$n = function ( string $u ) {
-			$h = preg_replace( '/^(www|m|web|mbasic)\./', '', strtolower( (string) wp_parse_url( $u, PHP_URL_HOST ) ) );
-			return $h . rtrim( strtolower( (string) wp_parse_url( $u, PHP_URL_PATH ) ), '/' );
-		};
-		return $n( $a ) === $n( $b );
+		return self::group_key( $a ) !== '' && self::group_key( $a ) === self::group_key( $b );
 	}
 
 	/** Códigos con el mismo nombre que $code (para avisar en el panel). */
@@ -340,7 +350,8 @@ class LM_Share {
 						<p><label><strong>Código</strong> <span class="description">letras y números, corto (2 a 4 es ideal)</span><br>
 							<input type="text" name="code" id="lm-code" maxlength="8" required value="<?php echo esc_attr( $e ? $edit : '' ); ?>" <?php echo $e ? 'readonly' : ''; ?> placeholder="pa" style="width:120px"></label></p>
 						<p><label><strong>Enlace del grupo</strong> <span class="description" id="lm-url-hint">opcional, para entrar rápido (y para distinguir grupos con el mismo nombre)</span><br>
-							<input type="url" name="group_url" class="regular-text" value="<?php echo esc_attr( $e['url'] ?? '' ); ?>" placeholder="https://www.facebook.com/groups/..."></label></p>
+							<input type="url" name="group_url" id="lm-gurl" class="regular-text" value="<?php echo esc_attr( $e['url'] ?? '' ); ?>" placeholder="https://www.facebook.com/groups/..."></label>
+							<span class="description" id="lm-gurl-msg" style="display:block;max-width:420px"></span></p>
 						<p><label><strong>Nota</strong> <span class="description">opcional (reglas del grupo, días que permite publicar...)</span><br>
 							<input type="text" name="note" class="regular-text" value="<?php echo esc_attr( $e['note'] ?? '' ); ?>"></label></p>
 						<p><button class="button button-primary"><?php echo $e ? 'Guardar cambios' : 'Crear código'; ?></button>
@@ -445,6 +456,20 @@ class LM_Share {
 					code.value=w.length?free(w.map(x=>x[0]).join('').slice(0,4)):''; });
 			}
 			name&&name.addEventListener('input',()=>{ if(code&&code.readOnly) twins(); });
+			// Mismo grupo por su enlace (misma regla que LM_Share::group_key en el servidor).
+			const GK=<?php echo wp_json_encode( (object) array_filter( array_map( fn( $c ) => self::group_key( $c['url'] ?? '' ), $codes ) ) ); ?>;
+			function gkey(u){ u=(u||'').trim(); if(!u) return ''; if(!/^[a-z]+:\/\//i.test(u)) u='https://'+u;
+				try{ const x=new URL(u); const h=x.hostname.toLowerCase().replace(/^(www|m|web|mbasic|touch)\./,''); const p=x.pathname.toLowerCase();
+					const g=p.match(/^\/groups\/([^\/]+)/); if((h==='facebook.com'||h==='fb.com')&&g) return 'fb-group:'+g[1];
+					return h+p.replace(/\/+$/,''); }catch(e){ return ''; } }
+			const gu=document.getElementById('lm-gurl'), gm=document.getElementById('lm-gurl-msg');
+			function gcheck(){ if(!gu||!gm) return; const k=gkey(gu.value); gm.style.color='#996800'; gm.textContent='';
+				if(!k) return;
+				const hit=Object.keys(GK).filter(c=>c!==EDIT&&GK[c]===k);
+				if(hit.length){ gm.style.color='#b32d2e'; gm.textContent='Este grupo ya tiene el código «'+hit[0]+'» ('+CODES[hit[0]]+'). Usa ese código.'; return; }
+				if(/facebook\.com\/share\//i.test(gu.value)) gm.textContent='Este es un enlace para compartir de la app: no se puede saber a qué grupo lleva. Mejor abre el grupo y copia la dirección facebook.com/groups/...';
+			}
+			gu&&gu.addEventListener('input',gcheck); gcheck();
 			const u=document.getElementById('lm-b-url'), c=document.getElementById('lm-b-code'), o=document.getElementById('lm-b-out'), st=document.getElementById('lm-b-stats');
 			const PH=<?php echo wp_json_encode( array_map( fn( $x ) => [ $x[0], $x[2] ], $pages ) ); ?>;
 			function stats(){ if(!st) return; st.textContent='';
