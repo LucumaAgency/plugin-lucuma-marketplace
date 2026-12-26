@@ -47,6 +47,7 @@ class LM_Seo {
 		add_filter( 'seopress_titles_desc', [ __CLASS__, 'desc' ], 20 );
 		add_filter( 'seopress_titles_robots', [ __CLASS__, 'robots' ], 20 );
 		add_filter( 'seopress_sitemaps_term_single_url', [ __CLASS__, 'sitemap_term' ], 20, 2 );
+		add_filter( 'seopress_sitemaps_single_url', [ __CLASS__, 'sitemap_single' ], 20, 2 );
 		add_action( 'wp_head', [ __CLASS__, 'json_ld' ], 30 );
 		add_action( 'save_post_' . LM_Model::PT, [ __CLASS__, 'on_save' ], 99, 2 );
 		// Feeds (0.30.0): the site has no comments, so per-post comment feeds and term/archive feeds are
@@ -302,6 +303,14 @@ class LM_Seo {
 
 	public static function sitemap_term( $url, $term ) {
 		if ( $term instanceof WP_Term && in_array( $term->taxonomy, [ LM_Model::CATEGORY, LM_Model::MAKE, LM_Model::MODEL ], true ) && ! self::term_indexable( $term ) ) {
+			$url['loc'] = '';
+		}
+		return $url;
+	}
+
+	/** Sold machines stay online and indexable, but out of the sitemap (0.41.0): crawl visits go to the available ones. */
+	public static function sitemap_single( $url, $post ) {
+		if ( is_array( $url ) && $post instanceof WP_Post && $post->post_type === LM_Model::PT && self::m( $post->ID, 'lm_status' ) === 'sold' ) {
 			$url['loc'] = '';
 		}
 		return $url;

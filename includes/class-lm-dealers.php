@@ -27,6 +27,35 @@ class LM_Dealers {
 		add_action( 'template_redirect', [ __CLASS__, 'only_dealers' ] );
 		foreach ( [ 'dealers', 'dealer_profile' ] as $s ) add_shortcode( 'lm_' . $s, [ __CLASS__, $s ] );
 		add_action( 'init', [ __CLASS__, 'register_meta' ] );
+		add_filter( 'seopress_sitemaps_external_link', [ __CLASS__, 'sitemap_index' ] );
+		add_action( 'parse_request', [ __CLASS__, 'sitemap' ] );
+	}
+
+	const SITEMAP = 'dealer-sitemap.xml';
+
+	/** Listed in SEOPress's /sitemaps.xml index. */
+	public static function sitemap_index( $list ) {
+		$list = is_array( $list ) ? $list : [];
+		$list[] = [ 'sitemap_url' => home_url( '/' . self::SITEMAP ) ];
+		return $list;
+	}
+
+	/** /dealer-sitemap.xml: the profiles shown in the directory (listings or upcoming auctions), dated by their newest listing change. */
+	public static function sitemap( WP $wp ) {
+		if ( $wp->request !== self::SITEMAP ) return;
+		$xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+		foreach ( get_users( [ 'role' => LM_Model::ROLE ] ) as $user ) {
+			$u = $user->ID;
+			$last = get_posts( [ 'post_type' => LM_Model::PT, 'post_status' => 'publish', 'author' => $u, 'posts_per_page' => 1, 'orderby' => 'modified', 'order' => 'DESC', 'no_found_rows' => true ] );
+			if ( ! $last && ! self::upcoming_auctions( $u ) ) continue;
+			$xml .= '<url><loc>' . esc_url( self::url( $u ) ) . '</loc>' . ( $last ? '<lastmod>' . get_post_modified_time( 'c', true, $last[0] ) . '</lastmod>' : '' ) . "</url>\n";
+		}
+		$xml .= '</urlset>';
+		status_header( 200 );
+		header( 'Content-Type: application/xml; charset=UTF-8' );
+		header( 'X-Robots-Tag: noindex, follow', true );
+		echo $xml; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built above with esc_url.
+		exit;
 	}
 
 	/** Public business profile fields in REST (/wp/v2/users), editable by admins (set up dealers for them). */

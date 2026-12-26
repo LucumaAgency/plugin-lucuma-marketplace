@@ -370,7 +370,8 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 			$on = $p['min_price'] === $lo && $p['max_price'] === $hi;
 			if ( $on ) $price_label = $label;
 			$a = array_merge( array_diff_key( $args, [ 'min_price' => 1, 'max_price' => 1 ] ), array_filter( [ 'min_price' => $lo, 'max_price' => $hi ], fn( $v ) => $v !== '' ) );
-			$chips .= '<a class="lmf-pchip' . ( $on ? ' on' : '' ) . '" href="' . self::link( self::base_url(), $on ? array_diff_key( $args, [ 'min_price' => 1, 'max_price' => 1 ] ) : $a ) . '">' . esc_html( $label ) . '</a>';
+			// A button, not a link (0.41.0): price pages are noindex and crawlers were spending visits on them.
+			$chips .= '<button type="button" class="lmf-pchip' . ( $on ? ' on' : '' ) . '" aria-pressed="' . ( $on ? 'true' : 'false' ) . '" onclick="location.href=this.dataset.url" data-url="' . self::link( self::base_url(), $on ? array_diff_key( $args, [ 'min_price' => 1, 'max_price' => 1 ] ) : $a ) . '">' . esc_html( $label ) . '</button>';
 		}
 		if ( ! $price_label && ( $p['min_price'] !== '' || $p['max_price'] !== '' ) ) $price_label = 'Custom';
 		$h .= self::section( 'Price', '<div class="lmf-pchips">' . $chips . '</div>' .

@@ -96,7 +96,7 @@
 .lmf-list a.lmf-all { color: var(--lmf-body); }
 .lmf-tree > li > .lmf-all { padding-left: 0; }
 .lmf-pchips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-.lmf-pchip { padding: 7px 11px; border: 1px solid var(--lmf-line); border-radius: 99px; color: var(--lmf-text); text-decoration: none; font-size: 14px; line-height: 1.2; background: #fff; }
+.lmf-pchip { padding: 7px 11px; border: 1px solid var(--lmf-line); border-radius: 99px; color: var(--lmf-text); text-decoration: none; font: inherit; font-size: 14px; line-height: 1.2; background: #fff; cursor: pointer; }
 .lmf-pchip:hover { border-color: var(--lmf-accent); color: var(--lmf-accent-dk); }
 .lmf-pchip.on { background: var(--lmf-accent); border-color: var(--lmf-accent); color: #fff; }
 .lmf-range { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
