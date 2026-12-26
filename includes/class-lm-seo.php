@@ -308,11 +308,12 @@ class LM_Seo {
 		return $url;
 	}
 
-	/** Sold machines stay online and indexable, but out of the sitemap (0.41.0): crawl visits go to the available ones. */
+	/** Out of the sitemap (0.41.0): sold machines (still online and indexable) and ended auctions (already noindex). */
 	public static function sitemap_single( $url, $post ) {
-		if ( is_array( $url ) && $post instanceof WP_Post && $post->post_type === LM_Model::PT && self::m( $post->ID, 'lm_status' ) === 'sold' ) {
-			$url['loc'] = '';
-		}
+		if ( ! is_array( $url ) || ! $post instanceof WP_Post ) return $url;
+		$sold  = $post->post_type === LM_Model::PT && self::m( $post->ID, 'lm_status' ) === 'sold';
+		$ended = $post->post_type === LM_Auctions::PT && LM_Auctions::ended( $post->ID );
+		if ( $sold || $ended ) $url['loc'] = '';
 		return $url;
 	}
 

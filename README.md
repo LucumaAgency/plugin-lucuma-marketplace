@@ -290,6 +290,7 @@ Para saber de qué grupo de Facebook (o de qué otro lugar) viene cada visita si
 ## 0.41.0: menos páginas sin valor para el rastreo (25-dic-2026)
 - `/dealer-sitemap.xml` (en el índice `/sitemaps.xml`): perfiles `/dealers/<slug>/` con avisos o remates próximos. Antes no estaban en ningún sitemap.
 - Máquinas vendidas fuera de `lm_equipment-sitemap1.xml`. La página sigue abierta e indexable.
+- Remates terminados fuera de `lm_auction-sitemap1.xml`: ya eran `noindex` y seguían listados (27 el 25-dic).
 - Filtros rápidos de precio: botones en lugar de enlaces, para que Google no rastree URLs `noindex`. Sin JavaScript queda el rango de precio manual.
 - Por qué: GSC 25-dic, "Discovered - currently not indexed" pasó de 134 (19-nov) a 697 e indexadas estancadas en 539.
 - Los modelos con 1 aviso no se tocaron: ya eran `noindex`, no están en el sitemap y no se encontraron enlaces a ellos en las páginas revisadas.
