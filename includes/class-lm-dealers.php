@@ -134,6 +134,9 @@ class LM_Dealers {
 		return (int) ( new WP_Query( [ 'post_type' => LM_Model::PT, 'post_status' => 'publish', 'author' => $u, 'fields' => 'ids', 'posts_per_page' => 1 ] ) )->found_posts;
 	}
 
+	/** Units for sale right now (count_listings also counts the sold ones). */
+	public static function count_available( int $u ): int { return LM_Front::stock()['u'][ $u ] ?? 0; }
+
 	private static function upcoming_auctions( int $u ): array {
 		return get_posts( [
 			'post_type' => LM_Auctions::PT, 'post_status' => 'publish', 'author' => $u, 'fields' => 'ids', 'posts_per_page' => 6, 'no_found_rows' => true,
@@ -145,6 +148,7 @@ class LM_Dealers {
 	/** Top categories of a dealer's stock: [name => count]. */
 	public static function top_categories( int $u, int $n = 3 ): array {
 		$ids = get_posts( [ 'post_type' => LM_Model::PT, 'post_status' => 'publish', 'author' => $u, 'fields' => 'ids', 'posts_per_page' => -1, 'no_found_rows' => true ] );
+		$ids = LM_Front::unsold( $ids ) ?: $ids; // what they have now; everything when all is sold
 		$cats = [];
 		foreach ( $ids as $id ) {
 			$t = wp_get_object_terms( $id, LM_Model::CATEGORY );
@@ -222,6 +226,7 @@ class LM_Dealers {
 			$n = self::count_listings( $u );
 			$a = count( self::upcoming_auctions( $u ) );
 			if ( ! $n && ! $a ) continue;
+			$n = self::count_available( $u );
 			$rows[] = [ $u, $n, $a ];
 		}
 		usort( $rows, fn( $x, $y ) => $y[1] <=> $x[1] );
@@ -234,7 +239,7 @@ class LM_Dealers {
 				'<span class="lmf-dcard-body"><strong>' . esc_html( self::company( $u ) ) . '</strong>' .
 				'<span class="lmf-meta">' . esc_html( self::place( $u ) ) . '</span>' .
 				( $cats ? '<span class="lmf-sub">' . esc_html( implode( ' · ', $cats ) ) . '</span>' : '' ) . '</span>' .
-				'<span class="lmf-dcard-stats"><b>' . $n . '</b> ' . ( $n === 1 ? 'listing' : 'listings' ) .
+				'<span class="lmf-dcard-stats"><b>' . $n . '</b> for sale' .
 				( $a ? '<br><b>' . $a . '</b> upcoming ' . ( $a === 1 ? 'auction' : 'auctions' ) : '' ) . '</span></a>';
 		}
 		return '<div class="lmf-dealers">' . $out . '</div>';
@@ -250,14 +255,14 @@ class LM_Dealers {
 		$addr = implode( ', ', array_filter( [ $m( 'lm_address' ), trim( self::place( $u ) . ' ' . $m( 'lm_zip' ) ) ] ) );
 		$phone = $m( 'lm_phone' );
 		$web = $m( 'lm_website' );
-		$n = self::count_listings( $u );
+		$n = self::count_available( $u );
 		$cats = self::top_categories( $u, 4 );
 		$track = ' data-lm-dealer="' . esc_attr( $company ) . '"';
 		$html = '<div class="lmf-dprofile">' .
 			'<div class="lmf-dprofile-logo">' . ( self::logo( $u ) ?: '<span class="lmf-dinit">' . esc_html( self::initials( $u ) ) . '</span>' ) . '</div>' .
 			'<div class="lmf-dprofile-body"><span class="lmf-kicker">Equipment dealer</span>' .
 			'<h1 class="lmf-h1">' . esc_html( $company ) . '</h1>' .
-			'<p class="lmf-meta">' . esc_html( implode( ' · ', array_filter( [ $addr, $n . ' ' . ( $n === 1 ? 'listing' : 'listings' ) ] ) ) ) . '</p>' .
+			'<p class="lmf-meta">' . esc_html( implode( ' · ', array_filter( [ $addr, $n . ' for sale' ] ) ) ) . '</p>' .
 			( $cats ? '<p class="lmf-sub">' . esc_html( implode( ' · ', array_map( fn( $k, $v ) => "$k ($v)", array_keys( $cats ), $cats ) ) ) . '</p>' : '' ) .
 			( ( $hours = self::hours( $u ) ) ? '<p class="lmf-sub lmf-dhours">Open ' . esc_html( implode( ' · ', array_column( $hours, 'label' ) ) ) . '</p>' : '' ) .
 			'</div><div class="lmf-dprofile-actions">' .

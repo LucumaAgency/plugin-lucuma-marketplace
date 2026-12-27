@@ -225,16 +225,19 @@ class LM_Seo {
 		if ( is_tax( LM_Model::CATEGORY ) && ( $custom = LM_Landing::seo( get_queried_object(), 'desc' ) ) !== null ) return $custom;
 		if ( is_tax( [ LM_Model::CATEGORY, LM_Model::MAKE, LM_Model::MODEL ] ) ) {
 			$t = get_queried_object();
-			$ids = self::term_posts( $t );
-			$n = count( $ids );
+			$all = self::term_posts( $t );
+			$ids = LM_Front::unsold( $all ) ?: $all;
+			$n = count( LM_Front::unsold( $all ) );
 			$where = self::states_text( $ids );
 			$where = $where ? ' from dealers in ' . $where : ' from equipment dealers';
 			if ( $t->taxonomy === LM_Model::CATEGORY ) {
 				$noun = self::cat_noun( $t );
 				$noun = $n === 1 ? LM_Panel_Api::singular( $noun ) : $noun;
+				if ( ! $n ) return 'Used ' . strtolower( self::cat_noun( $t ) ) . ": units sold and their last asking prices$where. $close";
 				return "Browse $n used " . strtolower( $noun ) . " for sale$where. $close";
 			}
 			if ( $t->taxonomy === LM_Model::MAKE ) {
+				if ( ! $n ) return 'Used ' . self::name( $t ) . " equipment: units sold and their last asking prices$where. $close";
 				$cats = [];
 				foreach ( $ids as $id ) {
 					$c = self::term( $id, LM_Model::CATEGORY );
@@ -255,7 +258,7 @@ class LM_Seo {
 			return "$n used $full " . ( $n === 1 ? 'unit' : 'units' ) . " for sale$where$ask. $close";
 		}
 		if ( is_post_type_archive( LM_Model::PT ) ) {
-			$n = (int) wp_count_posts( LM_Model::PT )->publish;
+			$n = LM_Front::stock()['n'];
 			return "Browse $n used excavators, loaders, dozers, skid steers and more, listed directly by US equipment dealers. $close";
 		}
 		if ( is_singular( LM_Auctions::PT ) ) {
@@ -276,7 +279,7 @@ class LM_Seo {
 		}
 		if ( is_author() && LM_Dealers::is_dealer( get_queried_object() ) ) {
 			$u = get_queried_object_id();
-			$n = LM_Dealers::count_listings( $u );
+			$n = LM_Dealers::count_available( $u );
 			$cats = array_keys( LM_Dealers::top_categories( $u, 3 ) );
 			$place = LM_Dealers::place( $u );
 			return 'Browse ' . $n . ' used ' . ( $n === 1 ? 'machine' : 'machines' ) . ' from ' . LM_Dealers::company( $u ) . ( $place ? ' in ' . $place : '' ) .

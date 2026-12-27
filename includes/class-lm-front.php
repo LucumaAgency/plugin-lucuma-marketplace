@@ -166,12 +166,11 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 		$a = shortcode_atts( [ 'empty' => '1' ], $atts );
 		$out = '';
 		foreach ( get_terms( [ 'taxonomy' => LM_Model::CATEGORY, 'parent' => 0, 'hide_empty' => false, 'orderby' => 'name' ] ) as $c ) {
-			$n = (int) ( new WP_Query( [ 'post_type' => LM_Model::PT, 'post_status' => 'publish', 'fields' => 'ids', 'posts_per_page' => 1,
-				'tax_query' => [ [ 'taxonomy' => LM_Model::CATEGORY, 'terms' => $c->term_id, 'include_children' => true ] ] ] ) )->found_posts;
+			$n = self::stock()['t'][ $c->term_id ] ?? 0;
 			if ( ! $n && $a['empty'] !== '1' ) continue;
 			$kids = wp_list_pluck( get_terms( [ 'taxonomy' => LM_Model::CATEGORY, 'parent' => $c->term_id, 'hide_empty' => false, 'number' => 4, 'orderby' => 'count', 'order' => 'DESC' ] ), 'name' );
 			$out .= '<a class="lmf-cat" href="' . esc_url( get_term_link( $c ) ) . '"><strong>' . esc_html( wp_specialchars_decode( $c->name ) ) . '</strong>' .
-				'<span class="lmf-count">' . $n . ' ' . ( $n === 1 ? 'listing' : 'listings' ) . '</span>' .
+				'<span class="lmf-count">' . $n . ' for sale</span>' .
 				( $kids ? '<span class="lmf-sub">' . esc_html( wp_specialchars_decode( implode( ' · ', $kids ) ) ) . '</span>' : '' ) . '</a>';
 		}
 		return '<div class="lmf-cats">' . $out . '</div>';
@@ -180,7 +179,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 	public static function makes() {
 		$out = '';
 		foreach ( get_terms( [ 'taxonomy' => LM_Model::MAKE, 'hide_empty' => true, 'orderby' => 'count', 'order' => 'DESC', 'number' => 24 ] ) as $m ) {
-			$out .= '<a class="lmf-chip" href="' . esc_url( get_term_link( $m ) ) . '">' . esc_html( wp_specialchars_decode( $m->name ) ) . ' <span>' . (int) $m->count . '</span></a>';
+			$out .= '<a class="lmf-chip" href="' . esc_url( get_term_link( $m ) ) . '">' . esc_html( wp_specialchars_decode( $m->name ) ) . ' <span>' . ( self::stock()['t'][ $m->term_id ] ?? 0 ) . '</span></a>';
 		}
 		return $out ? '<div class="lmf-chips">' . $out . '</div>' : '';
 	}
@@ -200,9 +199,51 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 			'<div class="lmf-card-foot"><span class="lmf-price">' . esc_html( self::price_text( $id ) ) . '</span><span class="lmf-loc">' . esc_html( self::location( $id ) ) . '</span></div></div></article>';
 	}
 
+	/** Listings not sold: [ 't' => [ term id => n ] (categories include their children), 'u' => [ user id => n ], 'n' => total ]. Cached until a listing is saved. */
+	public static function stock(): array {
+		$ck = 'lm_stock_' . (int) get_option( LM_Seo::CACHE_KEY, 1 );
+		$v = get_transient( $ck );
+		if ( is_array( $v ) ) return $v;
+		$ids = self::unsold( get_posts( [ 'post_type' => LM_Model::PT, 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids', 'no_found_rows' => true ] ) );
+		$v = [ 't' => [], 'u' => [], 'n' => count( $ids ) ];
+		foreach ( $ids as $id ) {
+			$u = (int) get_post_field( 'post_author', $id );
+			$v['u'][ $u ] = ( $v['u'][ $u ] ?? 0 ) + 1;
+		}
+		$by = [];
+		$terms = $ids ? wp_get_object_terms( $ids, [ LM_Model::CATEGORY, LM_Model::MAKE, LM_Model::MODEL ], [ 'fields' => 'all_with_object_id' ] ) : [];
+		foreach ( is_wp_error( $terms ) ? [] : $terms as $t ) {
+			$by[ $t->object_id ][ $t->term_id ] = true;
+			if ( $t->taxonomy === LM_Model::CATEGORY ) foreach ( get_ancestors( $t->term_id, LM_Model::CATEGORY, 'taxonomy' ) as $a ) $by[ $t->object_id ][ $a ] = true;
+		}
+		foreach ( $by as $set ) foreach ( $set as $t => $_ ) $v['t'][ $t ] = ( $v['t'][ $t ] ?? 0 ) + 1;
+		set_transient( $ck, $v, DAY_IN_SECONDS );
+		return $v;
+	}
+
+	/** Keep only the listings that are not sold. */
+	public static function unsold( array $ids ): array {
+		if ( $ids ) update_meta_cache( 'post', $ids );
+		return array_values( array_filter( $ids, fn( $id ) => get_post_meta( $id, 'lm_status', true ) !== 'sold' ) );
+	}
+
+	/** Sold units among the results of the current archive, with its filters: the same query plus "sold". */
+	private static function sold_in_query(): int {
+		static $n = null;
+		if ( $n !== null ) return $n;
+		global $wp_query;
+		if ( ! $wp_query->found_posts ) return $n = 0;
+		$sold = [ 'key' => 'lm_status', 'value' => 'sold' ];
+		$mq = $wp_query->get( 'meta_query' );
+		$q = new WP_Query( array_merge( $wp_query->query_vars, [ 'meta_query' => $mq ? [ 'relation' => 'AND', $mq, $sold ] : [ $sold ],
+			'fields' => 'ids', 'posts_per_page' => 1, 'paged' => 1, 'orderby' => 'ID', 'no_found_rows' => false ] ) );
+		return $n = min( (int) $q->found_posts, (int) $wp_query->found_posts );
+	}
+
 	/** Above the results: count, active filters (each removable) and sort. */
 	private static function toolbar( int $found ): string {
 		$p = self::params();
+		$sold = self::sold_in_query();
 		$chips = '';
 		$active = is_author() ? [] : self::active_filters();
 		foreach ( $active as [ $label, $url ] ) $chips .= '<a class="lmf-achip" href="' . $url . '" aria-label="Remove ' . esc_attr( $label ) . '">' . esc_html( $label ) . ' <span aria-hidden="true">×</span></a>';
@@ -214,7 +255,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 		$opts = '';
 		foreach ( self::SORTS as $v => $l ) $opts .= '<option value="' . esc_attr( $v ) . '"' . selected( $p['sort'], $v, false ) . '>' . esc_html( $l ) . '</option>';
 		$sort = is_author() ? '' : '<form class="lmf-sort" method="get" action="' . esc_url( self::base_url() ) . '">' . $keep . '<label><span>Sort</span><select name="sort" onchange="if(!this.value)this.disabled=true;this.form.submit()">' . $opts . '</select></label><noscript><button type="submit">Sort</button></noscript></form>';
-		return '<div class="lmf-bar"><p class="lmf-found">' . $found . ' ' . ( $found === 1 ? 'listing' : 'listings' ) . '</p>' . $sort . '</div>' .
+		return '<div class="lmf-bar"><p class="lmf-found">' . ( $found - $sold ) . ' for sale' . ( $sold ? ' · ' . $sold . ' sold' : '' ) . '</p>' . $sort . '</div>' .
 			( $chips ? '<div class="lmf-achips">' . $chips . '</div>' : '' );
 	}
 
@@ -246,13 +287,13 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 		return $list ? [ 'key' => 'lm_city', 'value' => array_map( 'sanitize_text_field', $list ), 'compare' => 'IN' ] : [];
 	}
 
-	/** [lm_count cities="..." category="..."]: number of listings, for copy like "98 machines near Harrisburg". */
+	/** [lm_count cities="..." category="..."]: number of listings not sold, for copy like "98 machines near Harrisburg". */
 	public static function count( $atts ) {
 		$a = shortcode_atts( [ 'cities' => '', 'category' => '' ], $atts );
 		$args = [ 'post_type' => LM_Model::PT, 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids', 'no_found_rows' => true ];
 		if ( $a['category'] ) $args['tax_query'] = [ [ 'taxonomy' => LM_Model::CATEGORY, 'field' => 'slug', 'terms' => sanitize_title( $a['category'] ) ] ];
 		if ( $c = self::cities_query( $a['cities'] ) ) $args['meta_query'] = [ $c ];
-		return (string) count( get_posts( $args ) );
+		return (string) count( self::unsold( get_posts( $args ) ) );
 	}
 
 	/** Current archive URL without page number or query string: the filter form submits here. */
@@ -344,19 +385,20 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 
 		// Category: groups collapsed, except the one holding the current category.
 		$cats = '';
+		$stock = self::stock()['t'];
 		$cur_name = '';
 		foreach ( get_terms( [ 'taxonomy' => LM_Model::CATEGORY, 'parent' => 0, 'hide_empty' => false, 'orderby' => 'name' ] ) as $c ) {
 			$kids = get_terms( [ 'taxonomy' => LM_Model::CATEGORY, 'parent' => $c->term_id, 'hide_empty' => true, 'orderby' => 'name' ] );
 			$total = (int) $c->count + array_sum( wp_list_pluck( $kids, 'count' ) );
 			if ( ! $total ) continue;
 			$in = $cur_cat === $c->slug || in_array( $cur_cat, wp_list_pluck( $kids, 'slug' ), true );
-			$sub = '<li><a class="lmf-all' . ( $cur_cat === $c->slug ? ' on' : '' ) . '" href="' . self::link( get_term_link( $c ), $args ) . '">All ' . esc_html( wp_specialchars_decode( $c->name ) ) . ' <span>' . $total . '</span></a></li>';
+			$sub = '<li><a class="lmf-all' . ( $cur_cat === $c->slug ? ' on' : '' ) . '" href="' . self::link( get_term_link( $c ), $args ) . '">All ' . esc_html( wp_specialchars_decode( $c->name ) ) . ' <span>' . ( $stock[ $c->term_id ] ?? 0 ) . '</span></a></li>';
 			foreach ( $kids as $k ) {
 				if ( $cur_cat === $k->slug ) $cur_name = wp_specialchars_decode( $k->name );
-				$sub .= '<li><a' . ( $cur_cat === $k->slug ? ' class="on"' : '' ) . ' href="' . self::link( get_term_link( $k ), $args ) . '">' . esc_html( wp_specialchars_decode( $k->name ) ) . ' <span>' . (int) $k->count . '</span></a></li>';
+				$sub .= '<li><a' . ( $cur_cat === $k->slug ? ' class="on"' : '' ) . ' href="' . self::link( get_term_link( $k ), $args ) . '">' . esc_html( wp_specialchars_decode( $k->name ) ) . ' <span>' . ( $stock[ $k->term_id ] ?? 0 ) . '</span></a></li>';
 			}
 			if ( $cur_cat === $c->slug ) $cur_name = wp_specialchars_decode( $c->name );
-			$cats .= '<li><details' . ( $in ? ' open' : '' ) . '><summary>' . esc_html( wp_specialchars_decode( $c->name ) ) . ' <span>' . $total . '</span></summary><ul>' . $sub . '</ul></details></li>';
+			$cats .= '<li><details' . ( $in ? ' open' : '' ) . '><summary>' . esc_html( wp_specialchars_decode( $c->name ) ) . ' <span>' . ( $stock[ $c->term_id ] ?? 0 ) . '</span></summary><ul>' . $sub . '</ul></details></li>';
 		}
 		$all_eq = '<li><a class="lmf-all' . ( $cur_cat === '' ? ' on' : '' ) . '" href="' . self::link( get_post_type_archive_link( LM_Model::PT ), $args ) . '">All equipment</a></li>';
 		$h .= self::section( 'Category', '<ul class="lmf-list lmf-tree">' . $all_eq . $cats . '</ul>', true, $cur_name );
@@ -406,7 +448,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 		} else {
 			foreach ( get_terms( [ 'taxonomy' => LM_Model::MAKE, 'hide_empty' => true ] ) as $m ) {
 				$on = $cur_make === $m->slug;
-				$list[] = [ $m, (int) $m->count, $on, $on ? get_post_type_archive_link( LM_Model::PT ) : get_term_link( $m ) ];
+				$list[] = [ $m, $stock[ $m->term_id ] ?? 0, $on, $on ? get_post_type_archive_link( LM_Model::PT ) : get_term_link( $m ) ];
 			}
 		}
 		usort( $list, fn( $a, $b ) => $b[1] <=> $a[1] ?: strcasecmp( $a[0]->name, $b[0]->name ) );
@@ -466,7 +508,7 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 		if ( ! $c && is_tax( LM_Model::CATEGORY ) && ( $o = get_queried_object() ) instanceof WP_Term && ( $h = get_term_meta( $o->term_id, 'lm_h1', true ) ) ) $title = $h;
 		if ( is_author() ) {
 			global $wp_query;
-			return '<h2 class="lmf-h2">Equipment for sale (' . (int) $wp_query->found_posts . ')</h2>';
+			return '<h2 class="lmf-h2">Equipment for sale (' . ( (int) $wp_query->found_posts - self::sold_in_query() ) . ')</h2>';
 		}
 		if ( ! empty( $_GET['q'] ) ) $title = 'Results for “' . sanitize_text_field( wp_unslash( $_GET['q'] ) ) . '”';
 		return '<h1 class="lmf-h1">' . esc_html( $title ) . '</h1>';
