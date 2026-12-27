@@ -332,8 +332,8 @@ class LM_Seo {
 			$home = home_url( '/' );
 			$graph[] = [ '@type' => 'Organization', '@id' => $home . '#organization', 'name' => self::BRAND, 'url' => $home,
 				'email' => 'contact@heavylisting.com',
-				// Perfiles propios (29-nov-2026). Sin dirección: Heavy Listing no tiene local físico.
-				'sameAs' => [ 'https://www.facebook.com/profile.php?id=61596518736882', 'https://www.instagram.com/heavylisting/' ] ];
+				// Perfiles propios (LinkedIn desde 26-dic-2026). Sin dirección: Heavy Listing no tiene local físico.
+				'sameAs' => [ 'https://www.facebook.com/profile.php?id=61596518736882', 'https://www.instagram.com/heavylisting/', 'https://www.linkedin.com/company/heavy-listing/' ] ];
 			$graph[] = [ '@type' => 'WebSite', '@id' => $home . '#website', 'name' => self::BRAND, 'url' => $home,
 				'publisher' => [ '@id' => $home . '#organization' ],
 				'potentialAction' => [ '@type' => 'SearchAction',

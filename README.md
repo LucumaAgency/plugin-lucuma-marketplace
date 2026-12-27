@@ -287,6 +287,10 @@ Para saber de qué grupo de Facebook (o de qué otro lugar) viene cada visita si
 - La redirección con UTM sigue igual para todos: GA4 recibe la visita aunque no sume en el contador.
 - Por qué: el 20-dic cada grupo nuevo sumó 2 visitas en el mismo minuto de crear el código y GA4 no mostraba visitas en todos los grupos.
 
+## 0.41.1: LinkedIn en los datos de la empresa (26-dic-2026)
+
+`sameAs` de la portada suma https://www.linkedin.com/company/heavy-listing/.
+
 ## 0.41.0: menos páginas sin valor para el rastreo (25-dic-2026)
 - `/dealer-sitemap.xml` (en el índice `/sitemaps.xml`): perfiles `/dealers/<slug>/` con avisos o remates próximos. Antes no estaban en ningún sitemap.
 - Máquinas vendidas fuera de `lm_equipment-sitemap1.xml`. La página sigue abierta e indexable.
