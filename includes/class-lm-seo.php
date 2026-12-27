@@ -153,6 +153,13 @@ class LM_Seo {
 		return $t === null ? $value : $t . self::page_suffix() . ' | ' . self::BRAND;
 	}
 
+	/** "Bobcat T770". */
+	public static function model_name( WP_Term $t ): string {
+		$make = self::make_of_model( $t );
+		$name = self::name( $t );
+		return $make !== '' && stripos( $name, $make ) === 0 ? $name : trim( $make . ' ' . $name );
+	}
+
 	private static function title_for_current(): ?string {
 		if ( is_singular( LM_Model::PT ) ) {
 			$id = get_queried_object_id();
@@ -166,7 +173,7 @@ class LM_Seo {
 		if ( is_tax( LM_Model::MAKE ) ) return 'Used ' . self::name( get_queried_object() ) . ' Equipment for Sale';
 		if ( is_tax( LM_Model::MODEL ) ) {
 			$m = get_queried_object();
-			return 'Used ' . trim( self::make_of_model( $m ) . ' ' . self::name( $m ) ) . ' for Sale';
+			return 'Used ' . self::model_name( $m ) . ' for Sale' . ( count( LM_Landing::model_stats( $m )['prices'] ) > 1 ? ': Prices and Hours' : '' );
 		}
 		if ( is_post_type_archive( LM_Model::PT ) ) return 'Used Heavy Equipment for Sale From Dealers';
 		if ( is_singular( LM_Auctions::PT ) ) {
@@ -238,8 +245,14 @@ class LM_Seo {
 				return "Browse $n used " . self::name( $t ) . ' ' . ( $n === 1 ? 'machine' : 'machines' ) . " for sale$where" .
 					( $top ? ': ' . strtolower( implode( ', ', $top ) ) : '' ) . ". $close";
 			}
-			$full = trim( self::make_of_model( $t ) . ' ' . self::name( $t ) );
-			return "Browse $n used $full " . ( $n === 1 ? 'unit' : 'units' ) . " for sale$where. $close";
+			// Available units only: the archive also lists sold ones.
+			$full = self::model_name( $t );
+			$r = LM_Landing::model_stats( $t );
+			$n = $r['n'];
+			if ( ! $n ) return "Used $full: units sold and their last asking prices$where. $close";
+			$c = count( $r['prices'] );
+			$ask = $c > 1 ? ', asking $' . number_format( $r['prices'][0] ) . ' to $' . number_format( $r['prices'][ $c - 1 ] ) : ( $c ? ', asking $' . number_format( $r['prices'][0] ) : '' );
+			return "$n used $full " . ( $n === 1 ? 'unit' : 'units' ) . " for sale$where$ask. $close";
 		}
 		if ( is_post_type_archive( LM_Model::PT ) ) {
 			$n = (int) wp_count_posts( LM_Model::PT )->publish;

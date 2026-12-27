@@ -287,6 +287,11 @@ Para saber de qué grupo de Facebook (o de qué otro lugar) viene cada visita si
 - La redirección con UTM sigue igual para todos: GA4 recibe la visita aunque no sume en el contador.
 - Por qué: el 20-dic cada grupo nuevo sumó 2 visitas en el mismo minuto de crear el código y GA4 no mostraba visitas en todos los grupos.
 
+## 0.43.0: precios en las páginas de modelo (27-dic-2026)
+- `/model/<modelo>/`: título "Used Bobcat T770 for Sale: Prices and Hours" (con 2 precios o más), H1 con la marca y resumen en vivo: unidades disponibles, años, rango y mediana de precios pedidos (`LM_Landing::model_intro`).
+- Las vendidas van aparte como "last listed at", nunca como precio de venta ni "auction results".
+- Corregido: la descripción contaba también las vendidas ("Browse 17", con 10 disponibles).
+
 ## 0.42.0: UTM en los enlaces a otras webs (27-dic-2026)
 - `class-lm-outbound.php`: al hacer clic, todo enlace externo suma `utm_source=heavylisting&utm_medium=referral&utm_campaign=<tipo>`. El tipo sale de `data-lm-event` (`dealer-website`, `auction-catalog`, `auctioneer-website`...); si no hay, `article` en el blog y `site` en el resto.
 - El HTML conserva la dirección limpia. Respeta `#ancla`, parámetros y `utm_source` existentes. Fuera: redes sociales, Google (Maps) y heavylisting.com con sus subdominios.

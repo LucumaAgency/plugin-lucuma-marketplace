@@ -153,7 +153,58 @@ class LM_Landing {
 		return $items;
 	}
 
+	/** Units for sale and asking prices of a model. Sold units apart: their price is the last asking price, not what they sold for. */
+	public static function model_stats( WP_Term $t ): array {
+		$k = 'model-' . $t->term_id;
+		if ( isset( self::$stats[ $k ] ) ) return self::$stats[ $k ];
+		$ids = get_posts( [ 'post_type' => LM_Model::PT, 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids', 'no_found_rows' => true,
+			'tax_query' => [ [ 'taxonomy' => LM_Model::MODEL, 'field' => 'term_id', 'terms' => $t->term_id ] ] ] );
+		update_meta_cache( 'post', $ids );
+		$r = [ 'n' => 0, 'sold' => 0, 'dealers' => [], 'prices' => [], 'sold_prices' => [], 'years' => [] ];
+		foreach ( $ids as $id ) {
+			$sold = get_post_meta( $id, 'lm_status', true ) === 'sold';
+			$p = get_post_meta( $id, 'lm_call_for_price', true ) ? 0 : (float) get_post_meta( $id, 'lm_price', true );
+			$r[ $sold ? 'sold' : 'n' ]++;
+			if ( $p > 0 ) $r[ $sold ? 'sold_prices' : 'prices' ][] = $p;
+			if ( $sold ) continue;
+			$r['dealers'][ (int) get_post_field( 'post_author', $id ) ] = true;
+			if ( $y = (int) get_post_meta( $id, 'lm_year', true ) ) $r['years'][] = $y;
+		}
+		$r['dealers'] = count( $r['dealers'] );
+		sort( $r['prices'] );
+		sort( $r['sold_prices'] );
+		return self::$stats[ $k ] = $r;
+	}
+
+	/** Price summary on top of a model page, from live numbers. */
+	private static function model_intro( WP_Term $t ): string {
+		$r = self::model_stats( $t );
+		$name = esc_html( LM_Seo::model_name( $t ) );
+		$money = fn( $v ) => '$' . number_format( $v );
+		$range = fn( $p ) => $p[0] === end( $p ) ? $money( $p[0] ) : $money( $p[0] ) . ' to ' . $money( end( $p ) );
+		$c = count( $r['prices'] );
+		$out = '';
+		if ( $r['n'] ) {
+			$out = '<strong>' . $r['n'] . ' used ' . $name . '</strong> for sale from ' . $r['dealers'] . ( $r['dealers'] === 1 ? ' dealer' : ' dealers' );
+			if ( $r['years'] ) $out .= min( $r['years'] ) === max( $r['years'] ) ? ', model year ' . max( $r['years'] ) : ', model years ' . min( $r['years'] ) . ' to ' . max( $r['years'] );
+			if ( $c ) $out .= '. Asking ' . ( $c === 1 ? 'price: ' : 'prices: ' ) . $range( $r['prices'] );
+			if ( $c > 2 ) {
+				$m = intdiv( $c, 2 );
+				$out .= ', median ' . $money( $c % 2 ? $r['prices'][ $m ] : ( $r['prices'][ $m - 1 ] + $r['prices'][ $m ] ) / 2 );
+			}
+			$out .= '. ';
+		} elseif ( $r['sold'] ) {
+			$out = 'No used ' . $name . ' for sale right now. ';
+		}
+		if ( $r['sold_prices'] ) {
+			$k = count( $r['sold_prices'] );
+			$out .= $k . ( $k === 1 ? ' unit' : ' units' ) . ' already sold ' . ( $k === 1 ? 'was' : 'were' ) . ' last listed at ' . $range( $r['sold_prices'] ) . ' (asking price, not the final sale price).';
+		}
+		return $out ? '<div class="lmf-cat-intro"><p>' . trim( $out ) . '</p></div>' : '';
+	}
+
 	public static function category_intro() {
+		if ( is_tax( LM_Model::MODEL ) && get_queried_object() instanceof WP_Term ) return self::clean_view() ? self::model_intro( get_queried_object() ) : '';
 		$t = self::current();
 		if ( ! $t || ! self::clean_view() ) return '';
 		if ( LM_Combo::current() ) return LM_Combo::intro();
