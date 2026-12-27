@@ -287,6 +287,9 @@ Para saber de qué grupo de Facebook (o de qué otro lugar) viene cada visita si
 - La redirección con UTM sigue igual para todos: GA4 recibe la visita aunque no sume en el contador.
 - Por qué: el 20-dic cada grupo nuevo sumó 2 visitas en el mismo minuto de crear el código y GA4 no mostraba visitas en todos los grupos.
 
+## 0.44.0: enlace a la web del dealer en la ficha (27-dic-2026)
+- La caja "Sold by" suma "Visit dealer website ↗" debajo de llamar y escribir, si el dealer tiene web y la máquina no enlaza ya al aviso original. Cuenta como `website` en las estadísticas y lleva UTM.
+
 ## 0.43.0: precios en las páginas de modelo (27-dic-2026)
 - `/model/<modelo>/`: título "Used Bobcat T770 for Sale: Prices and Hours" (con 2 precios o más), H1 con la marca y resumen en vivo: unidades disponibles, años, rango y mediana de precios pedidos (`LM_Landing::model_intro`).
 - Las vendidas van aparte como "last listed at", nunca como precio de venta ni "auction results".

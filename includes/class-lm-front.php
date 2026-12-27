@@ -546,7 +546,10 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 			( $phone ? '<a class="lmf-btn" href="' . esc_attr( $tel ) . '" data-lm-event="call">Call ' . esc_html( $phone ) . '</a>' : '' ) .
 			// Yard units: the inquiry form (E3) replaces the mailto button; it keeps a mailto link inside.
 			( $form ?: ( $mailto ? '<a class="lmf-btn ghost" href="' . esc_attr( $mailto ) . '" data-lm-event="email">Email dealer</a>' : '' ) ) .
-			'<a class="lmf-more" href="' . esc_url( LM_Dealers::url( $u ) ) . '">More equipment from this dealer →</a>' . self::source( $p->ID, $company ) . '</div>' .
+			'<a class="lmf-more" href="' . esc_url( LM_Dealers::url( $u ) ) . '">More equipment from this dealer →</a>' .
+			// Aggregated units already link to the original listing (source): one outbound link per listing is enough.
+			( $m( 'lm_website' ) && ! self::m( $p->ID, 'lm_source_url' ) ? '<a class="lmf-more" href="' . esc_url( $m( 'lm_website' ) ) . '" target="_blank" rel="noopener" data-lm-event="dealer_website" data-lm-dealer="' . esc_attr( $company ) . '">Visit dealer website ↗</a>' : '' ) .
+			self::source( $p->ID, $company ) . '</div>' .
 			self::contact_bar( $p->ID, $tel, $form ? '' : $mailto, (bool) $form );
 	}
 
