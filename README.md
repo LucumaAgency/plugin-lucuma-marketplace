@@ -287,6 +287,11 @@ Para saber de qué grupo de Facebook (o de qué otro lugar) viene cada visita si
 - La redirección con UTM sigue igual para todos: GA4 recibe la visita aunque no sume en el contador.
 - Por qué: el 20-dic cada grupo nuevo sumó 2 visitas en el mismo minuto de crear el código y GA4 no mostraba visitas en todos los grupos.
 
+## 0.42.0: UTM en los enlaces a otras webs (27-dic-2026)
+- `class-lm-outbound.php`: al hacer clic, todo enlace externo suma `utm_source=heavylisting&utm_medium=referral&utm_campaign=<tipo>`. El tipo sale de `data-lm-event` (`dealer-website`, `auction-catalog`, `auctioneer-website`...); si no hay, `article` en el blog y `site` en el resto.
+- El HTML conserva la dirección limpia. Respeta `#ancla`, parámetros y `utm_source` existentes. Fuera: redes sociales, Google (Maps) y heavylisting.com con sus subdominios.
+- Por qué: en el Analytics de Kurtz (ago a dic) Heavy Listing no aparecía como fuente.
+
 ## 0.41.1: LinkedIn en los datos de la empresa (26-dic-2026)
 
 `sameAs` de la portada suma https://www.linkedin.com/company/heavy-listing/.
